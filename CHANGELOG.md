@@ -1,0 +1,10 @@
+# Changelog
+
+## 0.1.0
+
+- First version: a movable, resizable backdrop in solid colour (pure green by default), grass, snow or sand.
+- Choose which layer of the UI it sits in, so your frame can draw on top of it.
+- Pick the fill colour with the game's colour picker; right-click the swatch to go back to green.
+- A screenshot button that hides the border, resize grip and control window and saves a lossless PNG, then puts your
+  screenshot format back.
+- Open it from the minimap button, the addon compartment or `/greenscreen` (`reset` and `status` also work).

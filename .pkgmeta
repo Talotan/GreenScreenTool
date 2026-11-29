@@ -1,0 +1,15 @@
+package-as: GreenScreen
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+ignore:
+  - tests
+  - tools
+  - .github
+  - pyproject.toml
+  - uv.lock
+  - .luacheckrc
+  - stylua.toml
+  - .gitleaks.toml

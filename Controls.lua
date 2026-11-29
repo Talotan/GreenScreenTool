@@ -1,0 +1,313 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+local ADDON, ns = ...
+
+-- The control window: layer, texture, colour and the screenshot button.
+
+local NAME = "GreenScreenControls"
+local WIDTH, HEIGHT, PAD, ROW = 290, 174, 16, 32
+local CONTROL_W = 200 -- the right-hand column
+local LEVEL = 100 -- well above the screen's level 1, so the screen never covers this window
+local GREEN = "|cff00ff00" -- click hints
+
+local f
+local ui = {} -- the widgets the tests and RefreshControls reach
+ns.ui = ui
+
+local function rowY(i)
+    return -46 - (i - 1) * ROW -- centre line of row i, from the top of the window
+end
+
+local function tip(widget, fill)
+    widget:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        fill(GameTooltip)
+        GameTooltip:Show()
+        ns.tipOwner = self
+    end)
+    widget:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+end
+
+local function label(text, y)
+    local fs = f:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    fs:SetPoint("LEFT", f, "TOPLEFT", PAD, y)
+    fs:SetText(text)
+    return fs
+end
+
+local function button(text, width, x, y, onClick)
+    local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    b:SetSize(width, 22)
+    b:SetPoint("RIGHT", f, "TOPRIGHT", x, y)
+    b:SetText(text)
+    b:SetScript("OnClick", ns.Safe(onClick))
+    return b
+end
+
+-- The window: the client's own, then a simpler one, then a plain frame with a close button and a title.
+local function buildWindow()
+    local used
+    for _, template in ipairs({ "ButtonFrameTemplate", "BasicFrameTemplateWithInset", "BackdropTemplate" }) do
+        local ok, made = pcall(CreateFrame, "Frame", NAME, UIParent, template)
+        if ok and made then
+            f, used = made, template
+            break
+        end
+    end
+    f = f or CreateFrame("Frame", NAME, UIParent)
+    f:Hide() -- new frames start shown
+    if ButtonFrameTemplate_HidePortrait then
+        pcall(ButtonFrameTemplate_HidePortrait, f)
+    end
+    if ButtonFrameTemplate_HideButtonBar then
+        pcall(ButtonFrameTemplate_HideButtonBar, f)
+    end
+    -- no row of filter buttons under the title, so the inset starts right below it
+    if ButtonFrameTemplate_HideAttic then
+        pcall(ButtonFrameTemplate_HideAttic, f)
+    end
+    if not f.CloseButton then
+        local ok, close = pcall(CreateFrame, "Button", nil, f, "UIPanelCloseButton")
+        if not (ok and close) then
+            close = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+            close:SetText("X")
+        end
+        close:SetSize(24, 24)
+        close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2)
+        f.CloseButton = close
+    end
+    if f.SetTitle then
+        f:SetTitle("Green Screen")
+    else
+        f.TitleText = f.TitleText or f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        f.TitleText:SetPoint("TOP", f, "TOP", 0, -6)
+        f.TitleText:SetText("Green Screen")
+    end
+    if used == "BackdropTemplate" then
+        f:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+            edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 16,
+            insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+    elseif not used then
+        local bg = f:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints(f)
+        bg:SetColorTexture(0.05, 0.05, 0.08, 0.92)
+    end
+    f:SetSize(WIDTH, HEIGHT)
+    f:SetToplevel(true)
+    f:SetMovable(true)
+    f:SetClampedToScreen(true)
+    f:EnableMouse(true) -- swallow clicks; dragging is the title bar's job
+    table.insert(UISpecialFrames, NAME) -- Esc closes it
+    -- the stock X calls HideUIPanel, which the client refuses addon code in combat
+    f.CloseButton:SetScript("OnClick", function()
+        ns.Close()
+    end)
+    -- Esc, the X and the minimap all end up here: closing the controls closes the screen, except for a screenshot
+    f:SetScript("OnHide", function()
+        f:StopMovingOrSizing()
+        -- still "shown" here means a parent was hidden (Alt+Z, a cinematic): keep the tool open for its return
+        if not ns.hidingForShot and not f:IsShown() then
+            ns.Close()
+        end
+    end)
+    local bar = CreateFrame("Frame", nil, f)
+    ui.bar = bar
+    bar:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+    bar:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -28, -24)
+    bar:EnableMouse(true)
+    bar:RegisterForDrag("LeftButton")
+    bar:SetScript("OnDragStart", function()
+        f:StartMoving()
+    end)
+    bar:SetScript("OnDragStop", ns.Safe(function()
+        f:StopMovingOrSizing()
+        ns.SaveCentre(f, "cx", "cy")
+    end))
+    ns.controls = f
+end
+
+local function layerRow(y)
+    label("Layer", y)
+    ui.up = button("Up", 44, -PAD, y, function()
+        ns.SetLayer(ns.db.layer + 1)
+    end)
+    ui.down = button("Down", 44, -PAD - CONTROL_W + 44, y, function()
+        ns.SetLayer(ns.db.layer - 1)
+    end)
+    ui.layerText = f:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    ui.layerText:SetPoint("LEFT", ui.down, "RIGHT", 0, 0)
+    ui.layerText:SetPoint("RIGHT", ui.up, "LEFT", 0, 0)
+    local function explain(tt)
+        tt:SetText("Layer", 1, 1, 1)
+        tt:AddLine("Up draws the screen over more of the UI.", 1, 0.82, 0, true)
+        tt:AddLine("Down tucks it under more of it.", 0.7, 0.7, 0.7, true)
+    end
+    if ui.layerText.SetWordWrap then
+        ui.layerText:SetWordWrap(false) -- a wider replacement font truncates instead of wrapping
+    end
+    tip(ui.up, explain)
+    tip(ui.down, explain)
+end
+
+local function textureName()
+    for _, t in ipairs(ns.TEXTURES) do
+        if t[1] == ns.db.texture then
+            return t[2]
+        end
+    end
+end
+
+-- A WowStyle1 dropdown with radio entries, else a button that cycles through the textures.
+local function textureRow(y)
+    label("Texture", y)
+    local function setup(_, root)
+        for _, t in ipairs(ns.TEXTURES) do
+            root:CreateRadio(t[2], function()
+                return ns.db.texture == t[1]
+            end, function()
+                ns.SetTexture(t[1])
+            end)
+        end
+    end
+    local ok, dd = pcall(CreateFrame, "DropdownButton", nil, f, "WowStyle1DropdownTemplate")
+    if ok and dd and dd.SetupMenu and pcall(dd.SetupMenu, dd, setup) then
+        dd:SetSize(CONTROL_W, 26)
+        dd:SetPoint("RIGHT", f, "TOPRIGHT", -PAD, y)
+        ui.dropdown = dd
+        ui.refreshTexture = function()
+            if dd.GenerateMenu then
+                dd:GenerateMenu()
+            end
+        end
+        return
+    end
+    if ok and dd then
+        dd:Hide()
+    end
+    ui.cycle = button("", CONTROL_W, -PAD, y, function()
+        for i, t in ipairs(ns.TEXTURES) do
+            if t[1] == ns.db.texture then
+                return ns.SetTexture(ns.TEXTURES[i % #ns.TEXTURES + 1][1])
+            end
+        end
+        ns.SetTexture(ns.TEXTURES[1][1])
+    end)
+    ui.refreshTexture = function()
+        ui.cycle:SetText(textureName())
+    end
+end
+
+local function openPicker()
+    if not (ColorPickerFrame and ColorPickerFrame.SetupColorPickerAndShow) then
+        return
+    end
+    local r, g, b = ns.db.colour[1], ns.db.colour[2], ns.db.colour[3]
+    ColorPickerFrame:SetupColorPickerAndShow({
+        r = r, g = g, b = b, hasOpacity = false,
+        swatchFunc = ns.Safe(function()
+            ns.SetColour(ColorPickerFrame:GetColorRGB())
+        end),
+        cancelFunc = ns.Safe(function()
+            ns.SetColour(r, g, b)
+        end),
+    })
+end
+
+local function colourRow(y)
+    ui.colourLabel = label("Colour", y)
+    local swatch = CreateFrame("Button", nil, f)
+    ui.swatch = swatch
+    swatch:SetSize(22, 22)
+    swatch:SetPoint("LEFT", f, "TOPLEFT", WIDTH - PAD - CONTROL_W, y)
+    ui.hex = f:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    ui.hex:SetPoint("LEFT", swatch, "RIGHT", 8, 0)
+    swatch:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    if swatch.SetMotionScriptsWhileDisabled then
+        swatch:SetMotionScriptsWhileDisabled(true) -- so the greyed swatch can still say why
+    end
+    swatch:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    local edge = swatch:CreateTexture(nil, "BACKGROUND")
+    edge:SetAllPoints(swatch)
+    edge:SetColorTexture(0.75, 0.75, 0.75, 1)
+    ui.face = swatch:CreateTexture(nil, "ARTWORK")
+    ui.face:SetPoint("TOPLEFT", swatch, "TOPLEFT", 2, -2)
+    ui.face:SetPoint("BOTTOMRIGHT", swatch, "BOTTOMRIGHT", -2, 2)
+    swatch:SetScript("OnClick", ns.Safe(function(_, mouse)
+        if ns.db.texture ~= "solid" then
+            return
+        elseif mouse == "RightButton" then
+            ns.SetColour(0, 1, 0)
+        else
+            openPicker()
+        end
+    end))
+    tip(swatch, function(tt)
+        tt:SetText("Colour", 1, 1, 1)
+        if ns.db.texture == "solid" then
+            tt:AddDoubleLine("Hex", ns.Hex(ns.db.colour), 1, 1, 1, 1, 1, 1)
+            tt:AddLine(GREEN .. "<Left-click: pick a colour>|r")
+            tt:AddLine(GREEN .. "<Right-click: back to green>|r")
+        else
+            tt:AddLine("Only the solid texture uses it.", 0.7, 0.7, 0.7, true)
+        end
+    end)
+end
+
+local function shotRow(y)
+    local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    b:SetHeight(26)
+    b:SetPoint("LEFT", f, "TOPLEFT", PAD, y)
+    b:SetPoint("RIGHT", f, "TOPRIGHT", -PAD, y)
+    b:SetText("Take screenshot")
+    b:SetScript("OnClick", ns.Safe(function()
+        ns.TakeScreenshot()
+    end))
+    tip(b, function(tt)
+        tt:SetText("Take screenshot", 1, 1, 1)
+        tt:AddLine("Saves a PNG with this window and the screen's border and grip hidden.", 1, 0.82, 0, true)
+    end)
+    ui.shot = b
+end
+
+function ns.ApplyControlsLayer()
+    if f then
+        f:SetFrameStrata(ns.LAYERS[math.max(ns.LAYER_DIALOG, ns.EffectiveLayer())])
+        f:SetFrameLevel(LEVEL)
+    end
+end
+
+function ns.RefreshControls()
+    if not f then
+        return
+    end
+    local db = ns.db
+    local solid = db.texture == "solid"
+    ui.layerText:SetText(ns.LAYER_NAMES[db.layer])
+    ui.down:SetEnabled(db.layer > 1)
+    ui.up:SetEnabled(db.layer < #ns.LAYERS)
+    ui.refreshTexture()
+    ui.face:SetColorTexture(db.colour[1], db.colour[2], db.colour[3], 1)
+    ui.swatch:SetAlpha(solid and 1 or 0.35) -- the edge too, or a dimmed green still looks picked
+    ui.hex:SetText(ns.Hex(db.colour))
+    ui.hex:SetFontObject(solid and "GameFontHighlight" or "GameFontDisable")
+    ui.swatch:SetEnabled(solid)
+    ui.colourLabel:SetFontObject(solid and "GameFontNormal" or "GameFontDisable")
+end
+
+function ns.ApplyControls()
+    if f then
+        ns.PlaceCentre(f, ns.db.cx, ns.db.cy)
+        ns.ApplyControlsLayer()
+        ns.RefreshControls()
+    end
+end
+
+ns.inits[#ns.inits + 1] = function()
+    buildWindow()
+    layerRow(rowY(1))
+    textureRow(rowY(2))
+    colourRow(rowY(3))
+    shotRow(rowY(4) - 4)
+    ns.ApplyControls()
+end

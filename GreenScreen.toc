@@ -1,0 +1,22 @@
+## Interface: 16001
+## Title: Green Screen
+## Notes: A solid backdrop for clean screenshots of addon frames and effects.
+## Author: Talotan
+## X-License: GPL-3.0-or-later
+## Version: 0.1.0
+## Category: Miscellaneous
+## IconTexture: Interface\AddOns\GreenScreen\media\icon
+## AddonCompartmentFunc: GreenScreen_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: GreenScreen_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: GreenScreen_OnAddonCompartmentLeave
+## SavedVariables: GreenScreenDB
+
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
+
+Core.lua
+Screen.lua
+Controls.lua
+Minimap.lua

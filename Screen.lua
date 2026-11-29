@@ -1,0 +1,242 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+local ADDON, ns = ...
+
+-- The backdrop: one opaque fill you drag and resize, with a border and a resize grip that the screenshot hides.
+
+local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\media\\"
+local GRIP_ART = "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-"
+local SHOT_DELAY, SHOT_TIMEOUT = 0.1, 5
+
+local screen, fill, border, grip
+local shot -- a token for the screenshot in progress; timers from an earlier shot hold an older one
+local events = CreateFrame("Frame") -- watches for the result of a screenshot, and only while one is pending
+
+-- A frame from a template, or a plain one when the client doesn't have it. Second result: the template worked.
+local function make(parent, template)
+    local ok, frame = pcall(CreateFrame, "Frame", nil, parent, template)
+    if ok and frame then
+        return frame, true
+    end
+    return CreateFrame("Frame", nil, parent), false
+end
+
+local function save()
+    local w, h = screen:GetSize()
+    ns.db.w = ns.Num(math.floor(w + 0.5), ns.db.w, ns.SIZE_MIN, ns.SIZE_MAX)
+    ns.db.h = ns.Num(math.floor(h + 0.5), ns.db.h, ns.SIZE_MIN, ns.SIZE_MAX)
+    ns.SaveCentre(screen, "x", "y")
+end
+
+local function buildBorder()
+    local frame, ok = make(screen, "TooltipBackdropTemplate") -- the client's bronze tooltip border
+    if not ok then
+        frame, ok = make(screen, "BackdropTemplate")
+        if ok then
+            frame:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 16 })
+        end
+    end
+    -- the centre of the frame must never tint the fill
+    if frame.SetBackdropColor then
+        pcall(frame.SetBackdropColor, frame, 0, 0, 0, 0)
+    end
+    if frame.NineSlice and frame.NineSlice.SetCenterColor then
+        pcall(frame.NineSlice.SetCenterColor, frame.NineSlice, 0, 0, 0, 0)
+    end
+    frame:SetPoint("TOPLEFT", screen, "TOPLEFT", -4, 4)
+    frame:SetPoint("BOTTOMRIGHT", screen, "BOTTOMRIGHT", 4, -4)
+    frame:EnableMouse(false)
+    return frame
+end
+
+local function buildGrip()
+    local ok, button = pcall(CreateFrame, "Button", nil, screen, "PanelResizeButtonTemplate")
+    if ok and button and button.Init and pcall(button.Init, button, screen, ns.SIZE_MIN, ns.SIZE_MIN, ns.SIZE_MAX,
+        ns.SIZE_MAX) then
+        button:HookScript("OnMouseUp", ns.Safe(save)) -- the template ends the resize; this saves where it ended
+    else
+        button = CreateFrame("Button", nil, screen)
+        button:SetNormalTexture(GRIP_ART .. "Up")
+        button:SetHighlightTexture(GRIP_ART .. "Highlight")
+        button:SetPushedTexture(GRIP_ART .. "Down")
+        button:SetScript("OnMouseDown", function()
+            screen:StartSizing("BOTTOMRIGHT")
+        end)
+        button:SetScript("OnMouseUp", ns.Safe(function()
+            screen:StopMovingOrSizing()
+            save()
+        end))
+    end
+    button:SetSize(16, 16)
+    button:SetPoint("BOTTOMRIGHT", screen, "BOTTOMRIGHT", -2, 2)
+    return button
+end
+
+-- Layer -----------------------------------------------------------------------------------------------------------
+
+-- The layer in use: the chosen one, held at High while the colour picker is open so it can't be covered.
+function ns.EffectiveLayer()
+    local layer = ns.db.layer
+    if layer > ns.LAYER_HIGH and ColorPickerFrame and ColorPickerFrame:IsShown() then
+        return ns.LAYER_HIGH
+    end
+    return layer
+end
+
+-- The screen sits at the bottom of its layer so other frames in the same layer draw over it.
+function ns.ApplyLayer()
+    if not screen then
+        return
+    end
+    screen:SetFrameStrata(ns.LAYERS[ns.EffectiveLayer()])
+    screen:SetFrameLevel(1)
+    border:SetFrameLevel(2)
+    grip:SetFrameLevel(3)
+    if ns.ApplyControlsLayer then
+        ns.ApplyControlsLayer()
+    end
+end
+
+function ns.ApplyFill()
+    local db = ns.db
+    fill:SetVertexColor(1, 1, 1, 1) -- no tint, first: the colour texture below may set its own
+    fill:SetTexCoord(0, 1, 0, 1)
+    if db.texture == "solid" then
+        fill:SetHorizTile(false)
+        fill:SetVertTile(false)
+        fill:SetColorTexture(db.colour[1], db.colour[2], db.colour[3], 1)
+    else
+        fill:SetTexture(MEDIA .. db.texture, "REPEAT", "REPEAT")
+        fill:SetHorizTile(true) -- tiles at its own size, so resizing never stretches it
+        fill:SetVertTile(true)
+    end
+end
+
+function ns.ApplyScreen()
+    if screen then
+        screen:SetSize(ns.db.w, ns.db.h)
+        ns.PlaceCentre(screen, ns.db.x, ns.db.y)
+        ns.ApplyLayer()
+        ns.ApplyFill()
+    end
+end
+
+local function changed()
+    if ns.RefreshControls then
+        ns.RefreshControls()
+    end
+end
+
+function ns.SetLayer(index)
+    ns.db.layer = math.floor(ns.Num(index, ns.db.layer, 1, #ns.LAYERS) + 0.5)
+    ns.ApplyLayer()
+    changed()
+end
+
+function ns.SetTexture(key)
+    ns.db.texture = key
+    ns.ApplyFill()
+    changed()
+end
+
+function ns.SetColour(r, g, b)
+    ns.db.colour = { ns.Num(r, 0, 0, 1), ns.Num(g, 1, 0, 1), ns.Num(b, 0, 0, 1) }
+    ns.ApplyFill()
+    changed()
+end
+
+-- Screenshot ------------------------------------------------------------------------------------------------------
+
+local SAID = {
+    saved = "saved to the Screenshots folder as a PNG.",
+    failed = "the screenshot failed.",
+    timeout = "the game did not confirm the screenshot. Check the Screenshots folder.",
+}
+
+-- Ends the shot once, whichever of the result events or the timeout comes first; a stale token does nothing.
+local function finish(token, outcome)
+    if not token or shot ~= token then
+        return
+    end
+    shot = nil
+    events:UnregisterEvent("SCREENSHOT_SUCCEEDED")
+    events:UnregisterEvent("SCREENSHOT_FAILED")
+    ns.RestoreFormat()
+    border:Show()
+    grip:Show()
+    if ns.controls and screen:IsShown() then -- not when the tool was closed meanwhile
+        ns.controls:Show()
+    end
+    ns.Print(SAID[outcome])
+end
+
+events:SetScript("OnEvent", ns.Safe(function(_, event)
+    finish(shot, event == "SCREENSHOT_SUCCEEDED" and "saved" or "failed")
+end))
+
+-- The image should hold the pure fill: no controls, grip, border or tooltip, and a lossless format (the default,
+-- JPEG, smears the edges you want to key out).
+function ns.TakeScreenshot()
+    if shot or not (screen and screen:IsShown()) then
+        return
+    end
+    local token = {}
+    shot = token
+    if ns.tipOwner and GameTooltip:IsOwned(ns.tipOwner) then
+        GameTooltip:Hide()
+    end
+    if ns.controls then
+        ns.hidingForShot = true -- hiding the controls closes the tool, except for this
+        ns.controls:Hide()
+        ns.hidingForShot = false
+    end
+    border:Hide()
+    grip:Hide()
+    local current = ns.GetFormat()
+    if type(current) == "string" and current ~= "" then
+        ns.db.restoreFormat = current
+    end
+    ns.SetFormat("png")
+    pcall(events.RegisterEvent, events, "SCREENSHOT_SUCCEEDED")
+    pcall(events.RegisterEvent, events, "SCREENSHOT_FAILED")
+    C_Timer.After(SHOT_DELAY, ns.Safe(function() -- a moment for the hidden widgets to leave the rendered frame
+        if shot == token and not pcall(Screenshot) then
+            finish(token, "failed")
+        end
+    end))
+    C_Timer.After(SHOT_TIMEOUT, ns.Safe(function()
+        finish(token, "timeout")
+    end))
+end
+
+-- Build -----------------------------------------------------------------------------------------------------------
+
+ns.inits[#ns.inits + 1] = function()
+    screen = CreateFrame("Frame", nil, UIParent)
+    screen:Hide() -- new frames start shown
+    ns.screen = screen
+    screen:SetMovable(true)
+    screen:SetResizable(true)
+    screen:SetClampedToScreen(true)
+    screen:EnableMouse(true)
+    screen:RegisterForDrag("LeftButton")
+    if screen.SetResizeBounds then
+        screen:SetResizeBounds(ns.SIZE_MIN, ns.SIZE_MIN, ns.SIZE_MAX, ns.SIZE_MAX)
+    end
+    screen:SetScript("OnDragStart", screen.StartMoving)
+    screen:SetScript("OnDragStop", ns.Safe(function()
+        screen:StopMovingOrSizing()
+        save()
+    end))
+    fill = screen:CreateTexture(nil, "BACKGROUND")
+    fill:SetAllPoints(screen)
+    border = buildBorder()
+    grip = buildGrip()
+    ns.border, ns.grip = border, grip
+    -- the picker is Blizzard's: watch it, never touch it
+    if ColorPickerFrame and ColorPickerFrame.HookScript then
+        local relayer = ns.Safe(ns.ApplyLayer)
+        ColorPickerFrame:HookScript("OnShow", relayer)
+        ColorPickerFrame:HookScript("OnHide", relayer)
+    end
+    ns.ApplyScreen()
+end
