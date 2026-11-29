@@ -3,7 +3,7 @@
 ## Notes: A solid backdrop for clean screenshots of addon frames and effects.
 ## Author: Talotan
 ## X-License: GPL-3.0-or-later
-## Version: 0.2.0
+## Version: 1.0.0
 ## Category: Miscellaneous
 ## IconTexture: Interface\AddOns\GreenScreen\media\icon
 ## AddonCompartmentFunc: GreenScreen_OnAddonCompartmentClick

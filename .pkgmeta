@@ -8,6 +8,7 @@ ignore:
   - tests
   - tools
   - docs
+  - CLAUDE.md
   - .github
   - pyproject.toml
   - uv.lock

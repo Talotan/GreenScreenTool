@@ -98,8 +98,8 @@ background colour, which makes the outlines permanent.
 
 ## Install
 
-1. Download this repository (**Code**, then **Download ZIP**) and unpack it.
-2. Rename the folder to `GreenScreen` and put it in `World of Warcraft\_forever_\Interface\AddOns\`.
+1. Download `GreenScreen-v<version>.zip` from the [latest release](https://github.com/Talotan/GreenScreen/releases/latest).
+2. Unpack it into `World of Warcraft\_forever_\Interface\AddOns\`, which gives you a `GreenScreen` folder there.
 3. Restart the game.
 
 Made for WoW Forever (`## Interface: 16001`). It has not been tested on Retail or the Classic clients.
