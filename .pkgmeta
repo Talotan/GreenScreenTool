@@ -7,6 +7,7 @@ manual-changelog:
 ignore:
   - tests
   - tools
+  - docs
   - .github
   - pyproject.toml
   - uv.lock

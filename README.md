@@ -2,6 +2,8 @@
 
 A World of Warcraft addon for the Forever client that puts a solid backdrop behind whatever you want to screenshot.
 
+![A unit frame on the green screen, next to the Green Screen control window](docs/images/hero.png)
+
 Getting a clean picture of an addon frame or a visual effect is awkward when the game world is moving behind it. Green
 Screen gives you a movable, resizable rectangle of one flat colour. Park it behind the element, take the shot, and
 remove the colour in an image editor to leave the element on its own. It is meant for addon authors and anyone else
@@ -59,13 +61,31 @@ settings.
 ## Removing the backdrop
 
 1. Crop to the screen.
-2. In your editor, remove the image's transparency channel if it has one. The client's PNGs can be see-through in
-   parts of the 3D world, which shows as pale specks. The screen itself is fully opaque.
-3. Select or remove the backdrop colour. GIMP's **Color to Alpha** also copes with soft shadows and glows; a plain
+2. Select or remove the backdrop colour. GIMP's **Color to Alpha** also copes with soft shadows and glows; a plain
    select-by-colour leaves a fringe around them.
 
 Sample the backdrop colour from the image rather than typing it in: a shot can read one level lower than the swatch
 (254 rather than 255), and a small tolerance helps for the same reason.
+
+### White outlines in PNG and TGA shots
+
+The client saves PNG and TGA files with an alpha (transparency) channel, and leaves some pixels of the 3D world fully
+see-through, mostly along the edges of leaves, trunks and other scenery. A viewer then shows whatever is behind the
+image there, which on a white page looks like white outlines. The colour is still stored in those pixels.
+
+![The same crop on white, on magenta, as its alpha channel alone, and with alpha removed](docs/images/png-transparency.png)
+
+This doesn't affect keying: the screen itself is fully opaque, so cropping to it is enough. JPEG has no alpha channel.
+
+To repair a whole shot, drop the alpha channel without touching the colours. With Python and
+[Pillow](https://pypi.org/project/pillow/) installed, replacing the two file names:
+
+```
+python -c "import sys; from PIL import Image; Image.open(sys.argv[1]).convert('RGB').save(sys.argv[2])" in.png out.png
+```
+
+Don't rely on an editor's "remove alpha channel" or "flatten" for this: some fill the see-through pixels with the
+background colour, which makes the outlines permanent.
 
 ### Choosing a backdrop
 
