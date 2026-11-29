@@ -98,7 +98,7 @@ background colour, which makes the outlines permanent.
 
 ## Install
 
-1. Download `GreenScreenTool-v<version>-forever.zip` from the [latest release](https://github.com/Talotan/GreenScreen/releases/latest).
+1. Download `GreenScreenTool-v<version>-forever.zip` from the [latest release](https://github.com/Talotan/GreenScreenTool/releases/latest).
 2. Unpack it into `World of Warcraft\_forever_\Interface\AddOns\`, which gives you a `GreenScreenTool` folder there.
 3. Restart the game.
 
