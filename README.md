@@ -15,8 +15,10 @@ Made for WoW Forever (interface 16001).
     Pick the layer your frame lives in; anything in the same layer draws on top of the screen. Tooltips can still be
     captured on top of every layer.
   - **Texture**: solid, or a tiling grass, snow or sand ground.
-  - **Colour**: the fill colour (solid only). Right-click the swatch to go back to pure green.
+  - **Colour**: the fill colour (solid only). The arrow beside it (or right-clicking the swatch) goes back to pure green.
   - **Format**: the file type the screenshot button saves: PNG (default), TGA or JPEG.
+- **Quality** (JPEG only): 1 to 10. 10 (default) is far cleaner than the client's usual 3, at several times the
+  file size. Even then, PNG or TGA are the better choice for keying.
 - **Take screenshot**: saves a clean picture of the game with the tool's extras hidden (see below).
 - Closing the control window (the X or Esc) closes the screen too.
 

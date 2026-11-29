@@ -2,7 +2,9 @@
 
 ## 0.2.0
 
+- A reset icon beside the colour swatch puts the fill back to pure green.
 - Choose the screenshot file format: PNG (default), TGA or JPEG. Your own client setting is still put back afterwards.
+- A quality slider (1 to 10, default 10) appears when JPEG is chosen.
 
 ## 0.1.0
 

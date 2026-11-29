@@ -7,9 +7,11 @@ local ADDON, ns = ...
 
 local SCHEMA = 1
 local POS_MAX = 20000
-local FORMAT_CVAR = "screenshotFormat"
+-- the client settings a shot changes, and the saved field that remembers each one until it is put back
+local CVARS = { screenshotFormat = "restoreFormat", screenshotQuality = "restoreQuality" }
 
 ns.SIZE_MIN, ns.SIZE_MAX = 64, 4000
+ns.QUALITY_MIN, ns.QUALITY_MAX = 1, 10 -- screenshotQuality, JPEG only
 ns.LAYERS = { "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", "FULLSCREEN_DIALOG" }
 ns.LAYER_NAMES = { "Background", "Low", "Medium", "High", "Dialog", "Fullscreen", "Fullscreen dialog" }
 ns.LAYER_HIGH, ns.LAYER_DIALOG = 4, 5
@@ -26,6 +28,7 @@ local function defaults()
         texture = "solid",
         layer = 3, -- Medium
         format = "png", -- lossless
+        quality = 10, -- for JPEG: the best
         minimap = {}, -- LibDBIcon's own table
     }
 end
@@ -92,8 +95,11 @@ local function sanitise(db)
     if type(db.minimap) ~= "table" then
         db.minimap = d.minimap
     end
-    if type(db.restoreFormat) ~= "string" or #db.restoreFormat > 12 then
-        db.restoreFormat = nil
+    db.quality = math.floor(num(db.quality, d.quality, ns.QUALITY_MIN, ns.QUALITY_MAX) + 0.5)
+    for _, key in pairs(CVARS) do
+        if type(db[key]) ~= "string" or #db[key] > 12 then
+            db[key] = nil
+        end
     end
 end
 
@@ -104,22 +110,33 @@ end
 
 -- CVars ----------------------------------------------------------------------------------------------------------
 
-function ns.GetFormat()
+local function getCVar(name)
     local get = (C_CVar and C_CVar.GetCVar) or GetCVar
-    local ok, value = pcall(get, FORMAT_CVAR)
+    local ok, value = pcall(get, name)
     return ok and value or nil
 end
 
-function ns.SetFormat(value)
+local function setCVar(name, value)
     local set = (C_CVar and C_CVar.SetCVar) or SetCVar
-    pcall(set, FORMAT_CVAR, value)
+    pcall(set, name, value)
 end
 
--- Puts back the screenshot format a shot changed, and forgets it.
-function ns.RestoreFormat()
-    if ns.db and ns.db.restoreFormat then
-        ns.SetFormat(ns.db.restoreFormat)
-        ns.db.restoreFormat = nil
+-- Sets a client setting for the length of a shot, remembering what it was.
+function ns.Borrow(name, value)
+    local current = getCVar(name)
+    if type(current) == "string" and current ~= "" then
+        ns.db[CVARS[name]] = current
+    end
+    setCVar(name, value)
+end
+
+-- Puts back whatever a shot changed, and forgets it.
+function ns.RestoreCVars()
+    for name, key in pairs(CVARS) do
+        if ns.db and ns.db[key] then
+            setCVar(name, ns.db[key])
+            ns.db[key] = nil
+        end
     end
 end
 
@@ -199,7 +216,7 @@ local function status()
     local layer = ns.LAYER_NAMES[db.layer]:lower()
     ns.Print(string.format("layer %s, texture %s, colour %s, size %.0fx%.0f, format %s", layer,
         db.texture, ns.Hex(db.colour), db.w, db.h,
-        ns.Label(ns.FORMATS, db.format)))
+        ns.Label(ns.FORMATS, db.format) .. (db.format == "jpg" and " quality " .. db.quality or "")))
 end
 
 SLASH_GREENSCREEN1 = "/greenscreen"
@@ -233,7 +250,7 @@ loader:SetScript("OnEvent", ns.Safe(function(self, _, name)
     end
     ns.db = GreenScreenDB
     sanitise(ns.db)
-    ns.RestoreFormat() -- a shot was cut short by a crash or logout: the client's format comes back now
+    ns.RestoreCVars() -- a shot was cut short by a crash or logout: the client's settings come back now
     for _, init in ipairs(ns.inits) do
         local ok, err = pcall(init)
         if not ok then

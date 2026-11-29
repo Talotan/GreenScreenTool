@@ -14,7 +14,7 @@ globals = {
 }
 
 read_globals = {
-    "ButtonFrameTemplate_HideAttic", "ButtonFrameTemplate_HideButtonBar", "ButtonFrameTemplate_HidePortrait", "C_CVar", "C_Timer", "ColorPickerFrame",
-    "CreateFrame", "GameTooltip", "GetCVar", "LibStub", "Screenshot", "SetCVar", "SlashCmdList", "UIParent",
+    "ButtonFrameTemplate_HideAttic", "ButtonFrameTemplate_HideButtonBar", "ButtonFrameTemplate_HidePortrait", "C_CVar", "C_Texture", "C_Timer", "ColorPickerFrame",
+    "CreateFrame", "GameTooltip", "GetCVar", "LibStub", "MinimalSliderWithSteppersMixin", "Screenshot", "SetCVar", "SlashCmdList", "UIParent",
     "UISpecialFrames",
 }

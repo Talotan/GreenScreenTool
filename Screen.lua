@@ -151,6 +151,14 @@ function ns.SetShotFormat(key)
     end
 end
 
+function ns.SetShotQuality(value)
+    local quality = math.floor(ns.Num(value, ns.db.quality, ns.QUALITY_MIN, ns.QUALITY_MAX) + 0.5)
+    if quality ~= ns.db.quality then
+        ns.db.quality = quality
+        changed()
+    end
+end
+
 -- Screenshot ------------------------------------------------------------------------------------------------------
 
 local SAID = {
@@ -167,7 +175,7 @@ local function finish(token, outcome)
     shot = nil
     events:UnregisterEvent("SCREENSHOT_SUCCEEDED")
     events:UnregisterEvent("SCREENSHOT_FAILED")
-    ns.RestoreFormat()
+    ns.RestoreCVars()
     border:Show()
     grip:Show()
     if ns.controls and screen:IsShown() then -- not when the tool was closed meanwhile
@@ -198,11 +206,10 @@ function ns.TakeScreenshot()
     end
     border:Hide()
     grip:Hide()
-    local current = ns.GetFormat()
-    if type(current) == "string" and current ~= "" then
-        ns.db.restoreFormat = current
+    ns.Borrow("screenshotFormat", token.format)
+    if token.format == "jpg" then
+        ns.Borrow("screenshotQuality", tostring(ns.db.quality))
     end
-    ns.SetFormat(token.format)
     pcall(events.RegisterEvent, events, "SCREENSHOT_SUCCEEDED")
     pcall(events.RegisterEvent, events, "SCREENSHOT_FAILED")
     C_Timer.After(SHOT_DELAY, ns.Safe(function() -- a moment for the hidden widgets to leave the rendered frame

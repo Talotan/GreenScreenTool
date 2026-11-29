@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 local ADDON, ns = ...
 
--- The control window: layer, texture, colour, screenshot format and the screenshot button.
+-- The control window: layer, texture, colour, screenshot format (and JPEG quality) and the screenshot button.
 
 local NAME = "GreenScreenControls"
-local WIDTH, HEIGHT, PAD, ROW = 290, 206, 16, 32
+local WIDTH, HEIGHT, PAD, ROW = 290, 206, 16, 32 -- HEIGHT: without the quality row
 local CONTROL_W = 200 -- the right-hand column
 local LEVEL = 100 -- well above the screen's level 1, so the screen never covers this window
 local GREEN = "|cff00ff00" -- click hints
@@ -15,6 +15,15 @@ ns.ui = ui
 
 local function rowY(i)
     return -46 - (i - 1) * ROW -- centre line of row i, from the top of the window
+end
+
+local function extraHeight()
+    return ns.db.format == "jpg" and ROW or 0
+end
+
+-- The saved spot is the centre of the short window, so the extra row grows downwards and the title stays put.
+local function place()
+    ns.PlaceCentre(f, ns.db.cx, ns.db.cy - extraHeight() / 2)
 end
 
 local function tip(widget, fill)
@@ -123,6 +132,7 @@ local function buildWindow()
     bar:SetScript("OnDragStop", ns.Safe(function()
         f:StopMovingOrSizing()
         ns.SaveCentre(f, "cx", "cy")
+        ns.db.cy = ns.db.cy + extraHeight() / 2
     end))
     ns.controls = f
 end
@@ -201,6 +211,66 @@ local function formatRow(y)
     end, ns.SetShotFormat)
 end
 
+-- The client's slider with arrows (the Settings panel's), else a bare one. Returns the frame to show and hide,
+-- and a function that moves the slider to a value.
+local function newSlider(width, onChange)
+    local lo, hi = ns.QUALITY_MIN, ns.QUALITY_MAX
+    local mixin = MinimalSliderWithSteppersMixin
+    local ok, host = pcall(CreateFrame, "Frame", nil, f, "MinimalSliderWithSteppersTemplate")
+    if ok and host and host.Slider and mixin and pcall(host.Init, host, ns.db.quality, lo, hi, hi - lo, {}) then
+        host:SetSize(width, 20)
+        host:RegisterCallback(mixin.Event.OnValueChanged, ns.Safe(function(_, value)
+            onChange(value)
+        end), host)
+        return host, function(value)
+            host.Slider:SetValue(value)
+        end
+    end
+    if ok and host then
+        host:Hide()
+    end
+    local slider = CreateFrame("Slider", nil, f)
+    slider:SetSize(width, 18)
+    slider:SetOrientation("HORIZONTAL")
+    slider:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+    local track = slider:CreateTexture(nil, "BACKGROUND")
+    track:SetPoint("LEFT")
+    track:SetPoint("RIGHT")
+    track:SetHeight(6)
+    track:SetColorTexture(0, 0, 0, 0.5)
+    slider:SetMinMaxValues(lo, hi)
+    slider:SetValueStep(1)
+    slider:SetObeyStepOnDrag(true)
+    slider:SetScript("OnValueChanged", ns.Safe(function(_, value)
+        onChange(value)
+    end))
+    return slider, function(value)
+        slider:SetValue(value)
+    end
+end
+
+local function qualityRow(y)
+    ui.qualityLabel = label("Quality", y)
+    ui.quality, ui.setQuality = newSlider(CONTROL_W - 28, ns.SetShotQuality)
+    ui.quality:SetPoint("LEFT", f, "TOPLEFT", WIDTH - PAD - CONTROL_W, y)
+    ui.qualityText = f:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    ui.qualityText:SetPoint("RIGHT", f, "TOPRIGHT", -PAD, y)
+end
+
+-- Shows the quality row for JPEG only, with the screenshot button and the window's foot below it.
+local function layout()
+    local jpg = ns.db.format == "jpg"
+    ui.quality:SetShown(jpg)
+    ui.qualityLabel:SetShown(jpg)
+    ui.qualityText:SetShown(jpg)
+    local y = rowY(jpg and 6 or 5) - 4
+    ui.shot:ClearAllPoints()
+    ui.shot:SetPoint("LEFT", f, "TOPLEFT", PAD, y)
+    ui.shot:SetPoint("RIGHT", f, "TOPRIGHT", -PAD, y)
+    f:SetHeight(HEIGHT + extraHeight())
+    place()
+end
+
 local function openPicker()
     if not (ColorPickerFrame and ColorPickerFrame.SetupColorPickerAndShow) then
         return
@@ -215,6 +285,31 @@ local function openPicker()
             ns.SetColour(r, g, b)
         end),
     })
+end
+
+-- The client's revert arrow: one click back to the default green, so every shot can use the same one.
+local function resetIcon(y)
+    local b = CreateFrame("Button", nil, f)
+    ui.reset = b
+    b:SetSize(20, 20)
+    b:SetPoint("RIGHT", f, "TOPRIGHT", -PAD, y)
+    local art = b:CreateTexture(nil, "ARTWORK")
+    art:SetAllPoints(b)
+    local atlas = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("transmog-icon-revert")
+    if not (atlas and pcall(art.SetAtlas, art, "transmog-icon-revert")) then
+        art:SetTexture("Interface\\Buttons\\UI-RefreshButton")
+    end
+    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    b:SetScript("OnClick", ns.Safe(function()
+        ns.SetColour(0, 1, 0)
+    end))
+    if b.SetMotionScriptsWhileDisabled then
+        b:SetMotionScriptsWhileDisabled(true)
+    end
+    tip(b, function(tt)
+        tt:SetText("Reset colour", 1, 1, 1)
+        tt:AddLine("Back to pure green (#00FF00).", 1, 0.82, 0, true)
+    end)
 end
 
 local function colourRow(y)
@@ -257,11 +352,9 @@ local function colourRow(y)
     end)
 end
 
-local function shotRow(y)
+local function shotRow()
     local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     b:SetHeight(26)
-    b:SetPoint("LEFT", f, "TOPLEFT", PAD, y)
-    b:SetPoint("RIGHT", f, "TOPRIGHT", -PAD, y)
     b:SetText("Take screenshot")
     b:SetScript("OnClick", ns.Safe(function()
         ns.TakeScreenshot()
@@ -291,9 +384,15 @@ function ns.RefreshControls()
     ui.up:SetEnabled(db.layer < #ns.LAYERS)
     ui.refreshTexture()
     ui.refreshFormat()
+    ui.setQuality(db.quality)
+    ui.qualityText:SetText(tostring(db.quality))
+    layout()
     ui.face:SetColorTexture(db.colour[1], db.colour[2], db.colour[3], 1)
     ui.swatch:SetAlpha(solid and 1 or 0.35) -- the edge too, or a dimmed green still looks picked
     ui.hex:SetText(ns.Hex(db.colour))
+    local canReset = solid and ns.Hex(db.colour) ~= "#00FF00"
+    ui.reset:SetEnabled(canReset)
+    ui.reset:SetAlpha(canReset and 1 or 0.35)
     ui.hex:SetFontObject(solid and "GameFontHighlight" or "GameFontDisable")
     ui.swatch:SetEnabled(solid)
     ui.colourLabel:SetFontObject(solid and "GameFontNormal" or "GameFontDisable")
@@ -301,7 +400,6 @@ end
 
 function ns.ApplyControls()
     if f then
-        ns.PlaceCentre(f, ns.db.cx, ns.db.cy)
         ns.ApplyControlsLayer()
         ns.RefreshControls()
     end
@@ -312,7 +410,9 @@ ns.inits[#ns.inits + 1] = function()
     layerRow(rowY(1))
     textureRow(rowY(2))
     colourRow(rowY(3))
+    resetIcon(rowY(3))
     formatRow(rowY(4))
-    shotRow(rowY(5) - 4)
+    qualityRow(rowY(5))
+    shotRow()
     ns.ApplyControls()
 end

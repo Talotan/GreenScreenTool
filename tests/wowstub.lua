@@ -4,7 +4,7 @@
 
 SCREEN_W, SCREEN_H = 1920, 1080
 MISSING = {} -- templates this "client" does not have
-CVARS = { screenshotFormat = "jpg" }
+CVARS = { screenshotFormat = "jpg", screenshotQuality = "3" }
 SCREENSHOTS, SCREENSHOT_FAILS = 0, false
 CHAT, FRAMES, HIDEUIPANEL = {}, {}, 0
 NOW = 0
@@ -13,7 +13,7 @@ local timers = {}
 local KNOWN_TEMPLATES = {
     TooltipBackdropTemplate = true, BackdropTemplate = true, PanelResizeButtonTemplate = true,
     ButtonFrameTemplate = true, BasicFrameTemplateWithInset = true, UIPanelButtonTemplate = true,
-    UIPanelCloseButton = true, WowStyle1DropdownTemplate = true,
+    UIPanelCloseButton = true, WowStyle1DropdownTemplate = true, MinimalSliderWithSteppersTemplate = true,
 }
 local KNOWN_EVENTS = { ADDON_LOADED = true, SCREENSHOT_SUCCEEDED = true, SCREENSHOT_FAILED = true }
 
@@ -67,6 +67,8 @@ end
 local Region = {}
 Region.__index = Region
 function Region:SetAllPoints() end
+function Region:SetShown(on) self.shown = on and true or false end
+function Region:SetHeight(h) self.h = h end
 function Region:SetPoint(...) self.point = { ... } end
 function Region:SetAlpha(a) self.alpha = a end
 function Region:SetText(text) self.text = text end
@@ -111,6 +113,18 @@ function Frame:Hide()
     end
 end
 function Frame:IsShown() return self.shown end
+function Frame:SetShown(on) if on then self:Show() else self:Hide() end end
+function Frame:SetOrientation(o) self.orientation = o end
+function Frame:SetThumbTexture(file) self.thumb = file end
+function Frame:SetMinMaxValues(lo, hi) self.lo, self.hi = lo, hi end
+function Frame:SetValueStep(step) self.step = step end
+function Frame:SetObeyStepOnDrag(on) self.obey = on end
+function Frame:SetValue(v)
+    if v ~= self.value then
+        self.value = v
+        self:Fire("OnValueChanged", v)
+    end
+end
 function Frame:SetAlpha(a) self.alpha = a end
 function Frame:IsVisible() return self.shown and self.parent ~= nil and self.parent:IsVisible() end
 function Frame:RegisterEvent(event)
@@ -200,6 +214,19 @@ local function applyTemplate(f, template)
         end
     elseif template == "UIPanelCloseButton" then
         f.scripts.OnClick = function() HIDEUIPANEL = HIDEUIPANEL + 1 end -- the stock X: HideUIPanel
+    elseif template == "MinimalSliderWithSteppersTemplate" then
+        local slider = { value = nil }
+        function slider:SetValue(v)
+            if v ~= self.value then
+                self.value = v
+                if f.callback then
+                    f.callback(f.owner, v)
+                end
+            end
+        end
+        f.Slider = slider
+        f.Init = function(self, value, lo, hi, steps) slider.value, self.limits = value, { lo, hi, steps } end
+        f.RegisterCallback = function(self, _, fn, owner) self.callback, self.owner = fn, owner end
     elseif template == "WowStyle1DropdownTemplate" then
         f.SetupMenu = function(self, generator)
             self.generator = generator
@@ -324,3 +351,5 @@ function ERRORS()
     end
     return n
 end
+
+MinimalSliderWithSteppersMixin = { Event = { OnValueChanged = "OnValueChanged" } }

@@ -619,3 +619,58 @@ def test_format_falls_back_to_a_cycling_button(make):
         game.ex("NS.ui.formatCycle:Click()")
         seen.append(game.ev("NS.ui.formatCycle.text"))
     assert seen == ["PNG", "TGA", "JPEG", "PNG"]
+
+
+# JPEG quality ---------------------------------------------------------------------------------------------------------
+
+
+def test_quality_row_shows_for_jpeg_only_and_the_title_stays_put(game):
+    game.ex("NS.Open()")
+    top = "NS.controls.points[#NS.controls.points][5] + select(2, NS.controls:GetSize()) / 2"
+    before = game.ev(top)
+    assert not game.ev("NS.ui.quality:IsShown()")
+    game.ex("NS.SetShotFormat('jpg')")
+    assert game.ev("NS.ui.quality:IsShown()") and game.ev("NS.ui.qualityText.text") == "10"
+    assert game.ev("select(2, NS.controls:GetSize())") == 238
+    assert game.ev(top) == before
+    game.ex("NS.SetShotFormat('tga')")
+    assert not game.ev("NS.ui.quality:IsShown()")
+    assert game.ev("select(2, NS.controls:GetSize())") == 206
+
+
+def test_slider_sets_quality_used_for_the_shot_then_restored(game):
+    game.ex("NS.Open() NS.SetShotFormat('jpg') NS.ui.quality.Slider:SetValue(7)")
+    assert game.ev("NS.db.quality") == 7 and game.ev("NS.ui.qualityText.text") == "7"
+    game.ex("NS.TakeScreenshot()")
+    assert game.ev("CVARS.screenshotQuality") == "7"
+    game.ex("FIRE('SCREENSHOT_SUCCEEDED')")
+    assert game.ev("CVARS.screenshotQuality") == "3" and game.ev("NS.db.restoreQuality") is None
+
+
+def test_lossless_shot_leaves_quality_alone(game):
+    game.ex("NS.Open() NS.TakeScreenshot()")
+    assert game.ev("CVARS.screenshotQuality") == "3" and game.ev("NS.db.restoreQuality") is None
+
+
+def test_saved_quality_is_clamped_and_a_stranded_one_restored(make):
+    game = make(saved='{ quality = 55, restoreQuality = "3" }')
+    assert game.ev("NS.db.quality") == 10 and game.ev("CVARS.screenshotQuality") == "3"
+    assert game.ev("NS.db.restoreQuality") is None
+
+
+def test_bare_slider_fallback(make):
+    game = make(missing=["MinimalSliderWithSteppersTemplate"])
+    game.ex("NS.Open() NS.SetShotFormat('jpg') NS.ui.quality:SetValue(4)")
+    assert game.ev("NS.db.quality") == 4
+
+
+def test_reset_icon_returns_to_green_and_dims_when_already_there(game):
+    game.ex("NS.Open()")
+    assert game.ev("NS.ui.reset:IsEnabled()") is False and game.ev("NS.ui.reset.alpha") < 1
+    game.ex("NS.SetColour(0.07, 1, 0)")
+    assert game.ev("NS.ui.reset:IsEnabled()") is True
+    game.ex("NS.ui.reset:Click()")
+    assert [game.ev(f"NS.db.colour[{i}]") for i in (1, 2, 3)] == [0, 1, 0]
+    assert game.ev("NS.ui.reset:IsEnabled()") is False
+    game.ex("NS.SetColour(1, 0, 0) NS.SetTexture('snow')")
+    assert game.ev("NS.ui.reset:IsEnabled()") is False
