@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 local ADDON, ns = ...
 
--- The control window: layer, texture, colour and the screenshot button.
+-- The control window: layer, texture, colour, screenshot format and the screenshot button.
 
 local NAME = "GreenScreenControls"
-local WIDTH, HEIGHT, PAD, ROW = 290, 174, 16, 32
+local WIDTH, HEIGHT, PAD, ROW = 290, 206, 16, 32
 local CONTROL_W = 200 -- the right-hand column
 local LEVEL = 100 -- well above the screen's level 1, so the screen never covers this window
 local GREEN = "|cff00ff00" -- click hints
@@ -150,23 +150,16 @@ local function layerRow(y)
     tip(ui.down, explain)
 end
 
-local function textureName()
-    for _, t in ipairs(ns.TEXTURES) do
-        if t[1] == ns.db.texture then
-            return t[2]
-        end
-    end
-end
-
--- A WowStyle1 dropdown with radio entries, else a button that cycles through the textures.
-local function textureRow(y)
-    label("Texture", y)
+-- A WowStyle1 dropdown with radio entries, else a button that cycles through them. Returns the dropdown or the
+-- button (the other is nil) and a function that shows the current choice.
+local function chooser(text, y, list, current, choose)
+    label(text, y)
     local function setup(_, root)
-        for _, t in ipairs(ns.TEXTURES) do
+        for _, t in ipairs(list) do
             root:CreateRadio(t[2], function()
-                return ns.db.texture == t[1]
+                return current() == t[1]
             end, function()
-                ns.SetTexture(t[1])
+                choose(t[1])
             end)
         end
     end
@@ -174,28 +167,38 @@ local function textureRow(y)
     if ok and dd and dd.SetupMenu and pcall(dd.SetupMenu, dd, setup) then
         dd:SetSize(CONTROL_W, 26)
         dd:SetPoint("RIGHT", f, "TOPRIGHT", -PAD, y)
-        ui.dropdown = dd
-        ui.refreshTexture = function()
+        return dd, nil, function()
             if dd.GenerateMenu then
                 dd:GenerateMenu()
             end
         end
-        return
     end
     if ok and dd then
         dd:Hide()
     end
-    ui.cycle = button("", CONTROL_W, -PAD, y, function()
-        for i, t in ipairs(ns.TEXTURES) do
-            if t[1] == ns.db.texture then
-                return ns.SetTexture(ns.TEXTURES[i % #ns.TEXTURES + 1][1])
+    local cycle = button("", CONTROL_W, -PAD, y, function()
+        for i, t in ipairs(list) do
+            if t[1] == current() then
+                return choose(list[i % #list + 1][1])
             end
         end
-        ns.SetTexture(ns.TEXTURES[1][1])
+        choose(list[1][1])
     end)
-    ui.refreshTexture = function()
-        ui.cycle:SetText(textureName())
+    return nil, cycle, function()
+        cycle:SetText(ns.Label(list, current()))
     end
+end
+
+local function textureRow(y)
+    ui.dropdown, ui.cycle, ui.refreshTexture = chooser("Texture", y, ns.TEXTURES, function()
+        return ns.db.texture
+    end, ns.SetTexture)
+end
+
+local function formatRow(y)
+    ui.formatDropdown, ui.formatCycle, ui.refreshFormat = chooser("Format", y, ns.FORMATS, function()
+        return ns.db.format
+    end, ns.SetShotFormat)
 end
 
 local function openPicker()
@@ -265,7 +268,7 @@ local function shotRow(y)
     end))
     tip(b, function(tt)
         tt:SetText("Take screenshot", 1, 1, 1)
-        tt:AddLine("Saves a PNG with this window and the screen's border and grip hidden.", 1, 0.82, 0, true)
+        tt:AddLine("Saves a picture with this window and the screen's border and grip hidden.", 1, 0.82, 0, true)
     end)
     ui.shot = b
 end
@@ -287,6 +290,7 @@ function ns.RefreshControls()
     ui.down:SetEnabled(db.layer > 1)
     ui.up:SetEnabled(db.layer < #ns.LAYERS)
     ui.refreshTexture()
+    ui.refreshFormat()
     ui.face:SetColorTexture(db.colour[1], db.colour[2], db.colour[3], 1)
     ui.swatch:SetAlpha(solid and 1 or 0.35) -- the edge too, or a dimmed green still looks picked
     ui.hex:SetText(ns.Hex(db.colour))
@@ -308,6 +312,7 @@ ns.inits[#ns.inits + 1] = function()
     layerRow(rowY(1))
     textureRow(rowY(2))
     colourRow(rowY(3))
-    shotRow(rowY(4) - 4)
+    formatRow(rowY(4))
+    shotRow(rowY(5) - 4)
     ns.ApplyControls()
 end

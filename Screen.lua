@@ -144,10 +144,17 @@ function ns.SetColour(r, g, b)
     changed()
 end
 
+function ns.SetShotFormat(key)
+    if ns.Label(ns.FORMATS, key) then
+        ns.db.format = key
+        changed()
+    end
+end
+
 -- Screenshot ------------------------------------------------------------------------------------------------------
 
 local SAID = {
-    saved = "saved to the Screenshots folder as a PNG.",
+    saved = "saved to the Screenshots folder as a %s.",
     failed = "the screenshot failed.",
     timeout = "the game did not confirm the screenshot. Check the Screenshots folder.",
 }
@@ -166,20 +173,20 @@ local function finish(token, outcome)
     if ns.controls and screen:IsShown() then -- not when the tool was closed meanwhile
         ns.controls:Show()
     end
-    ns.Print(SAID[outcome])
+    ns.Print(SAID[outcome]:format(ns.Label(ns.FORMATS, token.format)))
 end
 
 events:SetScript("OnEvent", ns.Safe(function(_, event)
     finish(shot, event == "SCREENSHOT_SUCCEEDED" and "saved" or "failed")
 end))
 
--- The image should hold the pure fill: no controls, grip, border or tooltip, and a lossless format (the default,
--- JPEG, smears the edges you want to key out).
+-- The image should hold the pure fill: no controls, grip, border or tooltip, in the format picked in the window
+-- (PNG by default: JPEG, the client's default, smears the edges you want to key out).
 function ns.TakeScreenshot()
     if shot or not (screen and screen:IsShown()) then
         return
     end
-    local token = {}
+    local token = { format = ns.db.format } -- the choice as it was when the button was pressed
     shot = token
     if ns.tipOwner and GameTooltip:IsOwned(ns.tipOwner) then
         GameTooltip:Hide()
@@ -195,7 +202,7 @@ function ns.TakeScreenshot()
     if type(current) == "string" and current ~= "" then
         ns.db.restoreFormat = current
     end
-    ns.SetFormat("png")
+    ns.SetFormat(token.format)
     pcall(events.RegisterEvent, events, "SCREENSHOT_SUCCEEDED")
     pcall(events.RegisterEvent, events, "SCREENSHOT_FAILED")
     C_Timer.After(SHOT_DELAY, ns.Safe(function() -- a moment for the hidden widgets to leave the rendered frame

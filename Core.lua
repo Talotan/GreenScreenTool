@@ -14,6 +14,7 @@ ns.LAYERS = { "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", "FU
 ns.LAYER_NAMES = { "Background", "Low", "Medium", "High", "Dialog", "Fullscreen", "Fullscreen dialog" }
 ns.LAYER_HIGH, ns.LAYER_DIALOG = 4, 5
 ns.TEXTURES = { { "solid", "Solid" }, { "grass", "Grass" }, { "snow", "Snow" }, { "sand", "Sand" } }
+ns.FORMATS = { { "png", "PNG" }, { "tga", "TGA" }, { "jpg", "JPEG" } } -- screenshot file formats
 ns.inits = {} -- functions run once the saved variables are loaded
 
 local function defaults()
@@ -24,6 +25,7 @@ local function defaults()
         colour = { 0, 1, 0 },
         texture = "solid",
         layer = 3, -- Medium
+        format = "png", -- lossless
         minimap = {}, -- LibDBIcon's own table
     }
 end
@@ -63,6 +65,15 @@ local function num(v, default, lo, hi)
 end
 ns.Num = num
 
+-- The shown name of a key in a { key, name } list, or nil for an unknown key.
+function ns.Label(list, key)
+    for _, entry in ipairs(list) do
+        if entry[1] == key then
+            return entry[2]
+        end
+    end
+end
+
 local function sanitise(db)
     local d = defaults()
     db.schema = SCHEMA
@@ -72,12 +83,11 @@ local function sanitise(db)
     local c = type(db.colour) == "table" and db.colour or {}
     db.colour = { num(c[1], d.colour[1], 0, 1), num(c[2], d.colour[2], 0, 1), num(c[3], d.colour[3], 0, 1) }
     db.layer = math.floor(num(db.layer, d.layer, 1, #ns.LAYERS) + 0.5)
-    local known = false
-    for _, t in ipairs(ns.TEXTURES) do
-        known = known or t[1] == db.texture
-    end
-    if not known then
+    if not ns.Label(ns.TEXTURES, db.texture) then
         db.texture = d.texture
+    end
+    if not ns.Label(ns.FORMATS, db.format) then
+        db.format = d.format
     end
     if type(db.minimap) ~= "table" then
         db.minimap = d.minimap
@@ -186,8 +196,10 @@ end
 
 local function status()
     local db = ns.db
-    ns.Print(string.format("layer %s, texture %s, colour %s, size %.0fx%.0f", ns.LAYER_NAMES[db.layer]:lower(),
-        db.texture, ns.Hex(db.colour), db.w, db.h))
+    local layer = ns.LAYER_NAMES[db.layer]:lower()
+    ns.Print(string.format("layer %s, texture %s, colour %s, size %.0fx%.0f, format %s", layer,
+        db.texture, ns.Hex(db.colour), db.w, db.h,
+        ns.Label(ns.FORMATS, db.format)))
 end
 
 SLASH_GREENSCREEN1 = "/greenscreen"

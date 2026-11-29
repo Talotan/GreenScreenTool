@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0
+
+- Choose the screenshot file format: PNG (default), TGA or JPEG. Your own client setting is still put back afterwards.
+
 ## 0.1.0
 
 - First version: a movable, resizable backdrop in solid colour (pure green by default), grass, snow or sand.

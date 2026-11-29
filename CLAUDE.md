@@ -30,7 +30,7 @@ luacheck . -q
 
 ## Things to know
 
-- Screenshots run in a sequence: hide extras, set `screenshotFormat` to png (the old value is kept in
+- Screenshots run in a sequence: hide extras, set `screenshotFormat` to the chosen `db.format` (the old value is kept in
   `db.restoreFormat` so a crash can't strand it), call `Screenshot()` after 0.1 s, end on the result event or a 5 s
   timer. Each shot has a token; a stale timer from an earlier shot must not end a later one.
 - Closing the controls closes the screen, except while `ns.hidingForShot` is set.

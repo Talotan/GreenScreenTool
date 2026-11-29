@@ -585,3 +585,37 @@ def test_hiding_the_whole_ui_does_not_close_the_tool(game):
     # Alt+Z hides a parent: OnHide fires although the window itself is still "shown"
     game.ex('NS.Open() NS.controls:Fire("OnHide")')
     assert game.both_shown()
+
+
+# Screenshot format ----------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("index", "key", "name"), [(1, "png", "PNG"), (2, "tga", "TGA"), (3, "jpg", "JPEG")])
+def test_chosen_format_is_used_for_the_shot_then_restored(make, index, key, name):
+    game = make(cvar="jpeg")
+    game.ex(f"NS.Open() NS.ui.formatDropdown.entries[{index}].select()")
+    assert game.ev("NS.db.format") == key
+    assert game.ev("CVARS.screenshotFormat") == "jpeg"  # choosing alone changes nothing in the client
+    game.ex("NS.TakeScreenshot()")
+    assert game.ev("CVARS.screenshotFormat") == key
+    game.ex('FIRE("SCREENSHOT_SUCCEEDED")')
+    assert game.ev("CVARS.screenshotFormat") == "jpeg"
+    assert game.says(f"as a {name}.")
+
+
+def test_format_defaults_validates_and_resets(make):
+    game = make(saved='{ format = "bmp" }')
+    assert game.ev("NS.db.format") == "png"
+    game.ex("NS.SetShotFormat('gif')")
+    assert game.ev("NS.db.format") == "png"
+    game.ex("NS.SetShotFormat('tga') NS.Reset()")
+    assert game.ev("NS.db.format") == "png"
+
+
+def test_format_falls_back_to_a_cycling_button(make):
+    game = make(missing=["WowStyle1DropdownTemplate"])
+    seen = [game.ev("NS.ui.formatCycle.text")]
+    for _ in range(3):
+        game.ex("NS.ui.formatCycle:Click()")
+        seen.append(game.ev("NS.ui.formatCycle.text"))
+    assert seen == ["PNG", "TGA", "JPEG", "PNG"]

@@ -16,7 +16,8 @@ Made for WoW Forever (interface 16001).
     captured on top of every layer.
   - **Texture**: solid, or a tiling grass, snow or sand ground.
   - **Colour**: the fill colour (solid only). Right-click the swatch to go back to pure green.
-  - **Take screenshot**: saves a clean, lossless picture of the game with the tool's extras hidden (see below).
+  - **Format**: the file type the screenshot button saves: PNG (default), TGA or JPEG.
+- **Take screenshot**: saves a clean picture of the game with the tool's extras hidden (see below).
 - Closing the control window (the X or Esc) closes the screen too.
 
 ### Slash commands
@@ -30,9 +31,12 @@ Made for WoW Forever (interface 16001).
 ## Screenshots
 
 **Take screenshot** hides the control window, the resize grip, the border and any tooltip it owns, switches the
-client to PNG for that one shot, and saves it to the client's `Screenshots` folder. The format is put back straight
-afterwards, even if the game is closed mid-shot (it is restored on the next login). PNG matters: the default JPEG
-smears the edges you want to key out.
+client to your chosen format for that one shot, and saves it to the client's `Screenshots` folder. The format is put back straight
+afterwards, even if the game is closed mid-shot (it is restored on the next login). Use PNG or TGA for keying: JPEG (the
+client's default) smears the edges you want to key out.
+
+The client writes PNGs with a transparency channel, and parts of the 3D world can be see-through in it (they
+look like pale specks in some viewers). The screen itself is fully opaque; flatten the image if they matter.
 
 The Print Screen key takes the screen exactly as you see it, border and window included, in your normal format.
 
