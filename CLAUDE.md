@@ -1,4 +1,4 @@
-# Green Screen: dev notes
+# Green Screen Tool: dev notes
 
 A WoW Forever addon (`## Interface: 16001`, Lua 5.1): a movable solid backdrop for keying addon frames out of
 screenshots. Small on purpose; decline features that don't serve that.
@@ -7,7 +7,7 @@ screenshots. Small on purpose; decline features that don't serve that.
 
 | File | Job |
 |---|---|
-| `Core.lua` | Saved variables (defaults, clamping, `SCHEMA`), open/close/toggle/reset, `/greenscreen`, error guard |
+| `Core.lua` | Saved variables (defaults, clamping, `SCHEMA`), open/close/toggle/reset, `/greenscreentool`, error guard |
 | `Screen.lua` | The backdrop frame, fill, border, resize grip, layering, and `ns.TakeScreenshot` |
 | `Controls.lua` | The control window (layer, texture, colour, screenshot button) |
 | `Minimap.lua` | LibDataBroker + LibDBIcon launcher and the addon compartment functions |
@@ -15,7 +15,7 @@ screenshots. Small on purpose; decline features that don't serve that.
 | `tools/make_textures.py` | Regenerates `media/` (`uv run python tools/make_textures.py`) |
 
 Modules share state through `ns`; setup that needs the saved variables is queued in `ns.inits`. The only globals are
-`GreenScreenDB`, `SLASH_GREENSCREEN1`, `SlashCmdList.GREENSCREEN`, the `GreenScreenControls` frame and the three
+`GreenScreenToolDB`, `SLASH_GREENSCREENTOOL1`/`2`, `SlashCmdList.GREENSCREENTOOL`, the `GreenScreenToolControls` frame and the three
 addon compartment functions; a test asserts nothing else leaks.
 
 ## Checks (all three clean before a change is done)

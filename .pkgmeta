@@ -1,4 +1,4 @@
-package-as: GreenScreen
+package-as: GreenScreenTool
 
 manual-changelog:
   filename: CHANGELOG.md

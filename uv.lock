@@ -21,8 +21,8 @@ wheels = [
 ]
 
 [[package]]
-name = "greenscreen"
-version = "1.0.0"
+name = "greenscreentool"
+version = "1.0.1"
 source = { virtual = "." }
 
 [package.dev-dependencies]

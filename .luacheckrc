@@ -5,12 +5,13 @@ ignore = { "211/ADDON" } -- every file opens with `local ADDON, ns = ...`, and n
 exclude_files = { "Libs/", "tests/", "tools/", ".venv/" }
 
 globals = {
-    "GreenScreenDB",
-    "SLASH_GREENSCREEN1",
-    "SlashCmdList.GREENSCREEN",
-    "GreenScreen_OnAddonCompartmentClick",
-    "GreenScreen_OnAddonCompartmentEnter",
-    "GreenScreen_OnAddonCompartmentLeave",
+    "GreenScreenToolDB",
+    "SLASH_GREENSCREENTOOL1",
+    "SLASH_GREENSCREENTOOL2",
+    "SlashCmdList.GREENSCREENTOOL",
+    "GreenScreenTool_OnAddonCompartmentClick",
+    "GreenScreenTool_OnAddonCompartmentEnter",
+    "GreenScreenTool_OnAddonCompartmentLeave",
 }
 
 read_globals = {

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 local ADDON, ns = ...
 
--- Green Screen: a solid backdrop for clean screenshots of addon frames and effects. Core holds the saved settings,
+-- Green Screen Tool: a solid backdrop for clean screenshots of addon frames and effects. Core holds the saved settings,
 -- the open/close logic and the slash command. Screen.lua is the backdrop (and the screenshot), Controls.lua the
 -- window that drives it, Minimap.lua the launcher.
 
@@ -38,7 +38,7 @@ end
 local failed = false
 
 function ns.Print(text)
-    print("|cff33ff99Green Screen|r: " .. text)
+    print("|cff33ff99Green Screen Tool|r: " .. text)
 end
 
 -- Never throw into the game: the first error is shown once, then it is quiet.
@@ -219,8 +219,9 @@ local function status()
         ns.Label(ns.FORMATS, db.format) .. (db.format == "jpg" and " quality " .. db.quality or "")))
 end
 
-SLASH_GREENSCREEN1 = "/greenscreen"
-SlashCmdList.GREENSCREEN = ns.Safe(function(msg)
+SLASH_GREENSCREENTOOL1 = "/greenscreentool"
+SLASH_GREENSCREENTOOL2 = "/gstool"
+SlashCmdList.GREENSCREENTOOL = ns.Safe(function(msg)
     if not ns.db then
         return
     end
@@ -232,7 +233,7 @@ SlashCmdList.GREENSCREEN = ns.Safe(function(msg)
     elseif arg == "status" then
         status()
     else
-        ns.Print("usage: /greenscreen (open or close), /greenscreen reset, /greenscreen status")
+        ns.Print("usage: /greenscreentool (open or close), /greenscreentool reset, /greenscreentool status")
     end
 end)
 
@@ -245,10 +246,10 @@ loader:SetScript("OnEvent", ns.Safe(function(self, _, name)
         return
     end
     self:UnregisterEvent("ADDON_LOADED") -- nothing else is watched at rest
-    if type(GreenScreenDB) ~= "table" then
-        GreenScreenDB = {}
+    if type(GreenScreenToolDB) ~= "table" then
+        GreenScreenToolDB = {}
     end
-    ns.db = GreenScreenDB
+    ns.db = GreenScreenToolDB
     sanitise(ns.db)
     ns.RestoreCVars() -- a shot was cut short by a crash or logout: the client's settings come back now
     for _, init in ipairs(ns.inits) do

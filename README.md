@@ -1,8 +1,8 @@
-# Green Screen
+# Green Screen Tool
 
 A World of Warcraft addon for the Forever client that puts a solid backdrop behind whatever you want to screenshot.
 
-![A unit frame on the green screen, next to the Green Screen control window](docs/images/hero.png)
+![A unit frame on the green screen, next to the Green Screen Tool control window](docs/images/hero.png)
 
 Getting a clean picture of an addon frame or a visual effect is awkward when the game world is moving behind it. Green
 Screen gives you a movable, resizable rectangle of one flat colour. Park it behind the element, take the shot, and
@@ -11,7 +11,7 @@ who reviews, documents or shows off UI work.
 
 ## Quick start
 
-1. Open it with the minimap button, the addon compartment or `/greenscreen`. A green screen and a small control window
+1. Open it with the minimap button, the addon compartment or `/greenscreentool`. A green screen and a small control window
    appear.
 2. Drag the screen behind the element. Drag the grip in its bottom-right corner to resize it.
 3. If the element is hidden behind the screen, press **Down**. If other UI shows over the screen and you don't want
@@ -19,7 +19,7 @@ who reviews, documents or shows off UI work.
 4. Press **Take screenshot**.
 5. Open the file from the client's `Screenshots` folder, crop to the screen and key out the colour.
 
-Use the minimap button or `/greenscreen` again to close it. Closing the control window (the X or Esc) closes the
+Use the minimap button or `/greenscreentool` again to close it. Closing the control window (the X or Esc) closes the
 screen too. Nothing opens at login, and the screen's position, size and settings are remembered.
 
 ## Controls
@@ -35,9 +35,9 @@ screen too. Nothing opens at login, and the screen's position, size and settings
 
 | Command | What it does |
 |---|---|
-| `/greenscreen` | Open or close the tool |
-| `/greenscreen reset` | Restore the default position, size, colour, texture, layer and format, and open |
-| `/greenscreen status` | Print the current settings |
+| `/greenscreentool` or `/gstool` | Open or close the tool |
+| `/greenscreentool reset` | Restore the default position, size, colour, texture, layer and format, and open |
+| `/greenscreentool status` | Print the current settings |
 
 ## Screenshots
 
@@ -98,8 +98,8 @@ background colour, which makes the outlines permanent.
 
 ## Install
 
-1. Download `GreenScreen-v<version>.zip` from the [latest release](https://github.com/Talotan/GreenScreen/releases/latest).
-2. Unpack it into `World of Warcraft\_forever_\Interface\AddOns\`, which gives you a `GreenScreen` folder there.
+1. Download `GreenScreenTool-v<version>-forever.zip` from the [latest release](https://github.com/Talotan/GreenScreen/releases/latest).
+2. Unpack it into `World of Warcraft\_forever_\Interface\AddOns\`, which gives you a `GreenScreenTool` folder there.
 3. Restart the game.
 
 Made for WoW Forever (`## Interface: 16001`). It has not been tested on Retail or the Classic clients.

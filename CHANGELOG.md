@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1
+
+- Renamed to Green Screen Tool, as another addon already uses the old name. The command is now `/greenscreentool`
+  (or `/gstool`). If you had 1.0.0, delete its `GreenScreen` folder; settings start fresh.
+
 ## 1.0.0
 
 First release.
@@ -9,4 +14,4 @@ First release.
 - Pick the fill colour with the game's colour picker; one click puts it back to green.
 - A screenshot button that hides the border, resize grip and control window. Save as PNG (default), TGA or JPEG, with
   a quality slider for JPEG. Your own screenshot settings are put back afterwards.
-- Open it from the minimap button, the addon compartment or `/greenscreen` (`reset` and `status` also work).
+- Open it from the minimap button, the addon compartment or `/greenscreentool` (`reset` and `status` also work).

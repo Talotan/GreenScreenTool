@@ -10,18 +10,19 @@ ROOT = Path(__file__).resolve().parent.parent
 STUB = (Path(__file__).resolve().parent / "wowstub.lua").read_text(encoding="utf-8")
 LAYERS = ["BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", "FULLSCREEN_DIALOG"]
 OWN_GLOBALS = {
-    "GreenScreenDB",
-    "SLASH_GREENSCREEN1",
-    "GreenScreenControls",
-    "GreenScreen_OnAddonCompartmentClick",
-    "GreenScreen_OnAddonCompartmentEnter",
-    "GreenScreen_OnAddonCompartmentLeave",
+    "GreenScreenToolDB",
+    "SLASH_GREENSCREENTOOL1",
+    "SLASH_GREENSCREENTOOL2",
+    "GreenScreenToolControls",
+    "GreenScreenTool_OnAddonCompartmentClick",
+    "GreenScreenTool_OnAddonCompartmentEnter",
+    "GreenScreenTool_OnAddonCompartmentLeave",
 }
 GREEN_FILL = [0, 1, 0, 1]
 
 
 def toc_files():
-    lines = (ROOT / "GreenScreen.toc").read_text(encoding="utf-8").splitlines()
+    lines = (ROOT / "GreenScreenTool.toc").read_text(encoding="utf-8").splitlines()
     return [l.strip() for l in lines if l.strip().endswith(".lua") and not l.startswith("Libs")]
 
 
@@ -40,12 +41,12 @@ class Game:
         self.ex(f'CVARS.screenshotFormat = "{cvar}"')
         self.before = set(self.lua.globals().keys())
         if saved is not None:
-            self.ex(f"GreenScreenDB = {saved}")
+            self.ex(f"GreenScreenToolDB = {saved}")
         loadstring = self.lua.eval("function(src, name) return assert(loadstring(src, name)) end")
         for name in toc_files():
             chunk = loadstring((ROOT / name.replace("\\", "/")).read_text(encoding="utf-8"), "@" + name)
-            chunk("GreenScreen", self.lua.globals().NS)
-        self.ex('FIRE("ADDON_LOADED", "GreenScreen")')
+            chunk("GreenScreenTool", self.lua.globals().NS)
+        self.ex('FIRE("ADDON_LOADED", "GreenScreenTool")')
 
     def ex(self, code):
         self.lua.execute(code)
@@ -92,7 +93,7 @@ def test_loads_clean(game):
     assert game.ev("NS.controls:IsShown()") is False
     assert game.ev("VISIBLE_COUNT()") == 0
     assert game.new_globals() == OWN_GLOBALS
-    assert game.ev("SlashCmdList.GREENSCREEN ~= nil")
+    assert game.ev("SlashCmdList.GREENSCREENTOOL ~= nil")
     assert game.ev("ONUPDATE_COUNT()") == 0
     assert game.ev("WATCHERS('ADDON_LOADED')") == 0  # nothing is watched at rest
     assert game.ev("WATCHERS('SCREENSHOT_SUCCEEDED') + WATCHERS('SCREENSHOT_FAILED')") == 0
@@ -130,7 +131,7 @@ def test_bad_saved_values_are_clamped(make):
     assert game.ev("type(NS.db.minimap)") == "table"
     assert game.ev("NS.db.restoreFormat") is None
     assert game.ev("NS.screen:GetSize()") == (4000, 64)
-    game.ex("GreenScreenDB = nil")
+    game.ex("GreenScreenToolDB = nil")
 
 
 def test_fractional_layer_is_rounded(make):
@@ -159,22 +160,22 @@ def test_toggle_with_only_one_window_shown_closes_both(game, window):
 
 
 def test_slash_command(game):
-    game.ex('SlashCmdList.GREENSCREEN("")')
+    game.ex('SlashCmdList.GREENSCREENTOOL("")')
     assert game.both_shown()
-    game.ex('SlashCmdList.GREENSCREEN("")')
+    game.ex('SlashCmdList.GREENSCREENTOOL("")')
     assert game.both_hidden()
-    assert game.ev("SLASH_GREENSCREEN1") == "/greenscreen"
-    game.ex('SlashCmdList.GREENSCREEN("status")')
+    assert game.ev("SLASH_GREENSCREENTOOL1") == "/greenscreentool"
+    game.ex('SlashCmdList.GREENSCREENTOOL("status")')
     assert game.says("layer medium, texture solid, colour #00FF00, size 400x300")
-    game.ex('SlashCmdList.GREENSCREEN("bogus")')
-    assert game.says("usage: /greenscreen")
+    game.ex('SlashCmdList.GREENSCREENTOOL("bogus")')
+    assert game.says("usage: /greenscreentool")
 
 
 def test_reset_restores_defaults_keeps_minimap_and_opens(game):
     game.ex("NS.db.minimap.minimapPos = 123")
     game.ex("NS.db.x, NS.db.w, NS.db.cx = 300, 900, 5")
     game.ex("NS.SetLayer(6) NS.SetTexture('sand') NS.SetColour(1, 0, 0)")
-    game.ex('SlashCmdList.GREENSCREEN("reset")')
+    game.ex('SlashCmdList.GREENSCREENTOOL("reset")')
     assert game.both_shown()
     assert [game.ev(f"NS.db.{k}") for k in ("x", "w", "cx", "layer", "texture")] == [0, 400, 360, 3, "solid"]
     assert [game.ev(f"NS.db.colour[{i}]") for i in (1, 2, 3)] == [0, 1, 0]
@@ -186,7 +187,7 @@ def test_reset_restores_defaults_keeps_minimap_and_opens(game):
 
 
 def test_escape_closes_both(game):
-    assert game.ev("UISpecialFrames[1]") == "GreenScreenControls"
+    assert game.ev("UISpecialFrames[1]") == "GreenScreenToolControls"
     game.ex("NS.Open() ESCAPE()")
     assert game.both_hidden()
 
@@ -344,7 +345,7 @@ def test_ground_textures_tile_and_dim_the_colour_row(game):
     game.ex("NS.Open() NS.SetColour(1, 0, 0)")
     pick(game, 2)
     fill = "NS.screen.textures[1]"
-    assert game.ev(fill + ".file") == "Interface\\AddOns\\GreenScreen\\media\\grass"
+    assert game.ev(fill + ".file") == "Interface\\AddOns\\GreenScreenTool\\media\\grass"
     assert (game.ev(fill + ".wrapH"), game.ev(fill + ".wrapV")) == ("REPEAT", "REPEAT")
     assert game.ev(fill + ".horizTile") is True and game.ev(fill + ".vertTile") is True
     assert list(game.ev(fill + ".vertex").values()) == [1, 1, 1, 1]
@@ -480,19 +481,19 @@ def test_junk_leftover_format_is_ignored_at_load(make):
 
 
 def test_minimap_launcher_and_compartment_toggle(game):
-    assert game.ev("ICONS.GreenScreen.object.type") == "launcher"
-    assert game.ev("ICONS.GreenScreen.db == NS.db.minimap")
-    assert game.ev("ICONS.GreenScreen.object.icon") == "Interface\\AddOns\\GreenScreen\\media\\icon"
-    game.ex("ICONS.GreenScreen.object.OnClick(nil, 'RightButton')")
+    assert game.ev("ICONS.GreenScreenTool.object.type") == "launcher"
+    assert game.ev("ICONS.GreenScreenTool.db == NS.db.minimap")
+    assert game.ev("ICONS.GreenScreenTool.object.icon") == "Interface\\AddOns\\GreenScreenTool\\media\\icon"
+    game.ex("ICONS.GreenScreenTool.object.OnClick(nil, 'RightButton')")
     assert game.both_shown()
-    game.ex("GreenScreen_OnAddonCompartmentClick()")
+    game.ex("GreenScreenTool_OnAddonCompartmentClick()")
     assert game.both_hidden()
-    game.ex("GameTooltip:SetOwner(nil) ICONS.GreenScreen.object.OnTooltipShow(GameTooltip)")
-    assert game.ev("GameTooltip.lines[1]") == "Green Screen"
+    game.ex("GameTooltip:SetOwner(nil) ICONS.GreenScreenTool.object.OnTooltipShow(GameTooltip)")
+    assert game.ev("GameTooltip.lines[1]") == "Green Screen Tool"
     assert "<Click: open or close>" in game.ev("GameTooltip.lines[2]")
-    game.ex("GreenScreen_OnAddonCompartmentEnter(nil, {}) ")
+    game.ex("GreenScreenTool_OnAddonCompartmentEnter(nil, {}) ")
     assert game.ev("GameTooltip.shown")
-    game.ex("GreenScreen_OnAddonCompartmentLeave()")
+    game.ex("GreenScreenTool_OnAddonCompartmentLeave()")
     assert not game.ev("GameTooltip.shown")
 
 
@@ -555,8 +556,8 @@ def test_resize_grip_fallback_uses_the_chat_grabber(make):
 
 
 def test_window_titles(make):
-    assert make().ev("NS.controls.title") == "Green Screen"
-    assert make(missing=["ButtonFrameTemplate"]).ev("NS.controls.TitleText.text") == "Green Screen"
+    assert make().ev("NS.controls.title") == "Green Screen Tool"
+    assert make(missing=["ButtonFrameTemplate"]).ev("NS.controls.TitleText.text") == "Green Screen Tool"
 
 
 def test_no_color_picker_is_safe(make):
@@ -576,7 +577,7 @@ def test_no_libraries_is_safe(make):
 def test_errors_are_reported_once(make):
     game = make()
     game.ex("NS.Reset = function() error('boom') end")
-    game.ex('SlashCmdList.GREENSCREEN("reset") SlashCmdList.GREENSCREEN("reset")')
+    game.ex('SlashCmdList.GREENSCREENTOOL("reset") SlashCmdList.GREENSCREENTOOL("reset")')
     assert game.ev("ERRORS()") == 1
     game.ex("CHAT = {}")
 

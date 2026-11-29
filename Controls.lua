@@ -3,7 +3,7 @@ local ADDON, ns = ...
 
 -- The control window: layer, texture, colour, screenshot format (and JPEG quality) and the screenshot button.
 
-local NAME = "GreenScreenControls"
+local NAME = "GreenScreenToolControls"
 local WIDTH, HEIGHT, PAD, ROW = 290, 206, 16, 32 -- HEIGHT: without the quality row
 local CONTROL_W = 200 -- the right-hand column
 local LEVEL = 100 -- well above the screen's level 1, so the screen never covers this window
@@ -87,11 +87,11 @@ local function buildWindow()
         f.CloseButton = close
     end
     if f.SetTitle then
-        f:SetTitle("Green Screen")
+        f:SetTitle("Green Screen Tool")
     else
         f.TitleText = f.TitleText or f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         f.TitleText:SetPoint("TOP", f, "TOP", 0, -6)
-        f.TitleText:SetText("Green Screen")
+        f.TitleText:SetText("Green Screen Tool")
     end
     if used == "BackdropTemplate" then
         f:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",

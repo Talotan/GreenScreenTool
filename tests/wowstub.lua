@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- A small stand-in for the WoW API, just enough for Green Screen. It is strict on purpose: a method the real client
+-- A small stand-in for the WoW API, just enough for Green Screen Tool. It is strict on purpose: a method the real client
 -- would not have is a nil here too, an unknown template or event raises, and a hidden parent hides its children.
 
 SCREEN_W, SCREEN_H = 1920, 1080

@@ -1,6 +1,6 @@
 # Embedded libraries
 
-Green Screen embeds these libraries unmodified for its minimap button. They are not covered by the addon's
+Green Screen Tool embeds these libraries unmodified for its minimap button. They are not covered by the addon's
 GPL-3.0-or-later licence; each keeps its own terms. LibStub loads only the newest copy of each library across
 all installed addons, so these copies are used only when no other addon ships a newer one.
 
