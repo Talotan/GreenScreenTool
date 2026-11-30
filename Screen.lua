@@ -6,6 +6,10 @@ local ADDON, ns = ...
 local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\media\\"
 local GRIP_ART = "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-"
 local SHOT_DELAY, SHOT_TIMEOUT = 0.1, 5
+-- A cutout pair: the same view on black, then on white. The client names shots to the second, so the second shot
+-- waits for a new name. tools/cutout.py turns the pair into one image with true transparency.
+local PAIR = { { 0, 0, 0 }, { 1, 1, 1 } }
+local PAIR_GAP = 1.1
 
 local screen, fill, border, grip
 local shot -- a token for the screenshot in progress; timers from an earlier shot hold an older one
@@ -96,14 +100,16 @@ function ns.ApplyLayer()
     end
 end
 
-function ns.ApplyFill()
+-- colour: a solid colour for this moment only (a cutout pair's black and white), else the saved fill
+function ns.ApplyFill(colour)
     local db = ns.db
     fill:SetVertexColor(1, 1, 1, 1) -- no tint, first: the colour texture below may set its own
     fill:SetTexCoord(0, 1, 0, 1)
-    if db.texture == "solid" then
+    if colour or db.texture == "solid" then
+        local c = colour or db.colour
         fill:SetHorizTile(false)
         fill:SetVertTile(false)
-        fill:SetColorTexture(db.colour[1], db.colour[2], db.colour[3], 1)
+        fill:SetColorTexture(c[1], c[2], c[3], 1)
     else
         fill:SetTexture(MEDIA .. db.texture, "REPEAT", "REPEAT")
         fill:SetHorizTile(true) -- tiles at its own size, so resizing never stretches it
@@ -165,6 +171,8 @@ local SAID = {
     saved = "saved to the Screenshots folder as a %s.",
     failed = "the screenshot failed.",
     timeout = "the game did not confirm the screenshot. Check the Screenshots folder.",
+    pair = "saved a black and a white %s of the same view. tools/cutout.py on GitHub turns them into one image with "
+        .. "true transparency.",
 }
 
 -- Ends the shot once, whichever of the result events or the timeout comes first; a stale token does nothing.
@@ -176,25 +184,66 @@ local function finish(token, outcome)
     events:UnregisterEvent("SCREENSHOT_SUCCEEDED")
     events:UnregisterEvent("SCREENSHOT_FAILED")
     ns.RestoreCVars()
+    if token.fills then
+        ns.ApplyFill() -- back to the saved fill
+    end
     border:Show()
     grip:Show()
     if ns.controls and screen:IsShown() then -- not when the tool was closed meanwhile
         ns.controls:Show()
     end
+    if outcome == "saved" and token.fills then
+        outcome = "pair"
+    end
     ns.Print(SAID[outcome]:format(ns.Label(ns.FORMATS, token.format)))
 end
 
+-- Each step of a shot gets its own fallback timer; one left over from an earlier step or shot does nothing.
+local function arm(token)
+    local step = token.step
+    C_Timer.After(SHOT_TIMEOUT, ns.Safe(function()
+        if token.step == step then
+            finish(token, "timeout")
+        end
+    end))
+end
+
+-- shoot after a moment, so the hidden widgets (or the pair's new fill) have left the rendered frame
+local function snap(token, wait)
+    C_Timer.After(wait, ns.Safe(function()
+        if shot == token and not pcall(Screenshot) then
+            finish(token, "failed")
+        end
+    end))
+end
+
 events:SetScript("OnEvent", ns.Safe(function(_, event)
-    finish(shot, event == "SCREENSHOT_SUCCEEDED" and "saved" or "failed")
+    local token = shot
+    if not token then
+        return
+    end
+    if event == "SCREENSHOT_SUCCEEDED" and token.fills and token.step < #token.fills then
+        token.step = token.step + 1
+        ns.ApplyFill(token.fills[token.step])
+        snap(token, PAIR_GAP)
+        arm(token)
+        return
+    end
+    finish(token, event == "SCREENSHOT_SUCCEEDED" and "saved" or "failed")
 end))
 
 -- The image should hold the pure fill: no controls, grip, border or tooltip, in the format picked in the window
--- (PNG by default: JPEG, the client's default, smears the edges you want to key out).
-function ns.TakeScreenshot()
+-- (PNG by default: JPEG, the client's default, smears the edges you want to key out). pair: two shots, on black then
+-- on white, always lossless (JPEG becomes PNG: the pair is compared pixel by pixel).
+local function start(pair)
     if shot or not (screen and screen:IsShown()) then
         return
     end
-    local token = { format = ns.db.format } -- the choice as it was when the button was pressed
+    local format = ns.db.format
+    if pair and format == "jpg" then
+        format = "png"
+    end
+    local token = { format = format, step = 1, fills = pair and PAIR or nil } -- the choice when the button was pressed
     shot = token
     if ns.tipOwner and GameTooltip:IsOwned(ns.tipOwner) then
         GameTooltip:Hide()
@@ -206,20 +255,25 @@ function ns.TakeScreenshot()
     end
     border:Hide()
     grip:Hide()
+    if token.fills then
+        ns.ApplyFill(token.fills[1])
+    end
     ns.Borrow("screenshotFormat", token.format)
     if token.format == "jpg" then
         ns.Borrow("screenshotQuality", tostring(ns.db.quality))
     end
     pcall(events.RegisterEvent, events, "SCREENSHOT_SUCCEEDED")
     pcall(events.RegisterEvent, events, "SCREENSHOT_FAILED")
-    C_Timer.After(SHOT_DELAY, ns.Safe(function() -- a moment for the hidden widgets to leave the rendered frame
-        if shot == token and not pcall(Screenshot) then
-            finish(token, "failed")
-        end
-    end))
-    C_Timer.After(SHOT_TIMEOUT, ns.Safe(function()
-        finish(token, "timeout")
-    end))
+    snap(token, SHOT_DELAY)
+    arm(token)
+end
+
+function ns.TakeScreenshot()
+    start(false)
+end
+
+function ns.TakeCutoutPair()
+    start(true)
 end
 
 -- Build -----------------------------------------------------------------------------------------------------------

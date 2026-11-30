@@ -266,7 +266,10 @@ local function layout()
     local y = rowY(jpg and 6 or 5) - 4
     ui.shot:ClearAllPoints()
     ui.shot:SetPoint("LEFT", f, "TOPLEFT", PAD, y)
-    ui.shot:SetPoint("RIGHT", f, "TOPRIGHT", -PAD, y)
+    ui.shot:SetPoint("RIGHT", f, "TOP", -2, y)
+    ui.pair:ClearAllPoints()
+    ui.pair:SetPoint("LEFT", f, "TOP", 2, y)
+    ui.pair:SetPoint("RIGHT", f, "TOPRIGHT", -PAD, y)
     f:SetHeight(HEIGHT + extraHeight())
     place()
 end
@@ -352,18 +355,31 @@ local function colourRow(y)
     end)
 end
 
-local function shotRow()
+local function shotButton(text, onClick, explain)
     local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     b:SetHeight(26)
-    b:SetText("Take screenshot")
-    b:SetScript("OnClick", ns.Safe(function()
-        ns.TakeScreenshot()
-    end))
+    b:SetText(text)
+    b:SetScript("OnClick", ns.Safe(onClick))
     tip(b, function(tt)
-        tt:SetText("Take screenshot", 1, 1, 1)
+        tt:SetText(text, 1, 1, 1)
+        explain(tt)
+    end)
+    return b
+end
+
+local function shotRow()
+    ui.shot = shotButton("Screenshot", function()
+        ns.TakeScreenshot()
+    end, function(tt)
         tt:AddLine("Saves a picture with this window and the screen's border and grip hidden.", 1, 0.82, 0, true)
     end)
-    ui.shot = b
+    ui.pair = shotButton("Cutout pair", function()
+        ns.TakeCutoutPair()
+    end, function(tt)
+        tt:AddLine("Two pictures a second apart: the screen black, then white.", 1, 0.82, 0, true)
+        tt:AddLine("tools/cutout.py on GitHub makes them one image with true transparency, soft edges and "
+            .. "shadows included. Keep the view still between the two.", 0.7, 0.7, 0.7, true)
+    end)
 end
 
 function ns.ApplyControlsLayer()

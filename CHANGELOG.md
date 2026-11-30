@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Cutout pair:** one button takes the same view on black and then on white. The new `tools/cutout.py` (on GitHub)
+  turns the pair into one PNG with real transparency, so soft edges, shadows and glows keep their shape.
+- The screenshot button is now just **Screenshot**, to make room beside it.
+
 ## 1.0.1
 
 - Renamed to Green Screen Tool, as another addon already uses the old name. The command is now `/greenscreentool`

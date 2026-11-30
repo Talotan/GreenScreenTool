@@ -467,6 +467,75 @@ def test_controls_hidden_for_a_shot_do_not_close_the_screen(game):
     assert game.both_shown()
 
 
+FILL = "NS.screen.textures[1]"
+
+
+def pair(game):
+    game.ex("NS.Open() NS.ui.pair:Fire('OnEnter') NS.ui.pair:Click()")
+
+
+def fill_colour(game):
+    return list(game.ev(FILL + ".color").values())
+
+
+def test_cutout_pair_shoots_black_then_white_then_restores(game):
+    game.ex("NS.SetTexture('grass')")
+    pair(game)
+    assert fill_colour(game) == [0, 0, 0, 1] and not game.ev("NS.border:IsShown()")
+    assert game.ev("CVARS.screenshotFormat") == "png"
+    game.ex("ADVANCE(0.1)")
+    assert game.ev("SCREENSHOTS") == 1
+    game.ex("FIRE('SCREENSHOT_SUCCEEDED')")
+    assert fill_colour(game) == [1, 1, 1, 1] and not game.ev("NS.controls:IsShown()")
+    game.ex("ADVANCE(1.05)")
+    assert game.ev("SCREENSHOTS") == 1  # not yet: the client names shots to the second
+    game.ex("ADVANCE(0.1)")
+    assert game.ev("SCREENSHOTS") == 2
+    game.ex("FIRE('SCREENSHOT_SUCCEEDED')")
+    assert_restored(game)
+    assert game.ev(FILL + ".file").endswith(r"\media\grass") and game.ev("NS.db.texture") == "grass"
+    assert game.says("a black and a white PNG")
+    game.ex("ADVANCE(10)")
+    assert game.ev("SCREENSHOTS") == 2 and game.ev("ERRORS()") == 0
+
+
+def test_cutout_pair_is_never_jpeg(game):
+    game.ex("NS.SetShotFormat('jpg')")
+    pair(game)
+    assert game.ev("CVARS.screenshotFormat") == "png"
+    game.ex("NS.SetShotFormat('tga')")  # a change mid-pair applies to the next one
+    game.ex("ADVANCE(0.1) FIRE('SCREENSHOT_SUCCEEDED') ADVANCE(1.1) FIRE('SCREENSHOT_SUCCEEDED')")
+    assert_restored(game)
+    game.ex("NS.SetShotFormat('tga')")
+    pair(game)
+    assert game.ev("CVARS.screenshotFormat") == "tga"
+
+
+def test_cutout_pair_failure_on_the_second_shot_restores(game):
+    game.ex("NS.SetColour(1, 0, 0)")
+    pair(game)
+    game.ex("ADVANCE(0.1) FIRE('SCREENSHOT_SUCCEEDED') ADVANCE(1.1) FIRE('SCREENSHOT_FAILED')")
+    assert_restored(game)
+    assert fill_colour(game) == [1, 0, 0, 1]
+    assert game.says("the screenshot failed")
+
+
+def test_cutout_pair_times_out_per_shot(game):
+    pair(game)
+    game.ex("ADVANCE(4) FIRE('SCREENSHOT_SUCCEEDED')")  # the first shot's timer must not end the second
+    game.ex("ADVANCE(1.5)")
+    assert game.ev("SCREENSHOTS") == 2 and not game.ev("NS.border:IsShown()")
+    game.ex("ADVANCE(5)")
+    assert_restored(game)
+    assert game.says("did not confirm") and fill_colour(game) == GREEN_FILL
+
+
+def test_screenshot_ignored_during_a_pair(game):
+    pair(game)
+    game.ex("NS.TakeScreenshot() NS.TakeCutoutPair() ADVANCE(0.1)")
+    assert game.ev("SCREENSHOTS") == 1
+
+
 def test_leftover_format_is_restored_at_load(make):
     game = make(saved='{ restoreFormat = "jpg" }', cvar="png")
     assert game.ev("CVARS.screenshotFormat") == "jpg" and game.ev("NS.db.restoreFormat") is None
