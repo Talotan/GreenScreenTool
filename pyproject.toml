@@ -1,6 +1,6 @@
 [project]
 name = "greenscreentool"
-version = "1.0.1"
+version = "1.1.0"
 description = "Dev tooling for the Green Screen Tool WoW addon (tests and textures; the addon itself is Lua)"
 requires-python = ">=3.12"
 dependencies = []

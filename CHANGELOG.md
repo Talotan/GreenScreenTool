@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
 - **Cutout pair:** one button takes the same view on black and then on white. The new `tools/cutout.py` (on GitHub)
   turns the pair into one PNG with real transparency, so soft edges, shadows and glows keep their shape.
