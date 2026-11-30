@@ -87,6 +87,20 @@ Anything that changes in that second (an animation, a fading frame, a moving hea
 script warns when it sees that. Glows drawn with additive blending have no single transparency: use the black shot
 on its own for those (see [Choosing a backdrop](#choosing-a-backdrop)).
 
+### Any two shots: keep what stays the same
+
+[`tools/keep_constant.py`](tools/keep_constant.py) is a short template to build your own scripts on. Give it two shots
+of the same view on any two screen colours (green and magenta, say) and it keeps every pixel that is the same in both,
+clears the rest and crops to the screen:
+
+```
+uv run keep_constant.py green.png magenta.png
+uv run keep_constant.py green.png magenta.png -t 8 --whole
+```
+
+Edges are hard (a pixel is kept or not), so use a cutout pair when soft edges matter. `-t` sets how many levels a pixel
+may differ by and still count as the same (raise it for JPEG); `--whole` keeps the full picture instead of cropping.
+
 ## Removing the backdrop
 
 1. Crop to the screen.

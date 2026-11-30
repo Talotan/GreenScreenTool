@@ -4,6 +4,8 @@
 
 - **Cutout pair:** one button takes the same view on black and then on white. The new `tools/cutout.py` (on GitHub)
   turns the pair into one PNG with real transparency, so soft edges, shadows and glows keep their shape.
+- `tools/keep_constant.py` (on GitHub): a short template script that keeps whatever is the same in two shots on
+  different colours and clears the rest. A starting point for your own scripts.
 - The screenshot button is now just **Screenshot**, to make room beside it.
 
 ## 1.0.1

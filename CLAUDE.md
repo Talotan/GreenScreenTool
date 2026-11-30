@@ -14,6 +14,7 @@ screenshots. Small on purpose; decline features that don't serve that.
 | `tests/` | `wowstub.lua` (a strict fake WoW API) and `test_addon.py` (real Lua 5.1 via lupa, files loaded in .toc order) |
 | `tools/make_textures.py` | Regenerates `media/` (`uv run python tools/make_textures.py`) |
 | `tools/cutout.py` | For players: a black + white cutout pair -> transparent PNG (PEP 723 header, `uv run`) |
+| `tools/keep_constant.py` | For players: template that keeps pixels equal in two shots, hard-edged (PEP 723) |
 
 Modules share state through `ns`; setup that needs the saved variables is queued in `ns.inits`. The only globals are
 `GreenScreenToolDB`, `SLASH_GREENSCREENTOOL1`/`2`, `SlashCmdList.GREENSCREENTOOL`, the `GreenScreenToolControls` frame and the three
