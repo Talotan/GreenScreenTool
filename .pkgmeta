@@ -8,11 +8,17 @@ ignore:
   - tests
   - tools
   - docs
+  - dev
   - CLAUDE.md
-  - .github
+  - ROADMAP.md
   - pyproject.toml
   - uv.lock
+  - stylua.toml
+  - kit.json
+  - .github
+  - .luacheck
   - .luacheckrc
   - .luarc.json
-  - stylua.toml
+  - .styluaignore
   - .gitleaks.toml
+  - .public

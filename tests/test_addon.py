@@ -23,7 +23,7 @@ GREEN_FILL = [0, 1, 0, 1]
 
 def toc_files():
     lines = (ROOT / "GreenScreenTool.toc").read_text(encoding="utf-8").splitlines()
-    return [l.strip() for l in lines if l.strip().endswith(".lua") and not l.startswith("Libs")]
+    return [l.strip() for l in lines if l.strip().endswith(".lua") and not l.startswith(("Libs", "Kit"))]
 
 
 class Game:
