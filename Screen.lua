@@ -54,8 +54,12 @@ end
 
 local function buildGrip()
     local ok, button = pcall(CreateFrame, "Button", nil, screen, "PanelResizeButtonTemplate")
-    if ok and button and button.Init and pcall(button.Init, button, screen, ns.SIZE_MIN, ns.SIZE_MIN, ns.SIZE_MAX,
-        ns.SIZE_MAX) then
+    if
+        ok
+        and button
+        and button.Init
+        and pcall(button.Init, button, screen, ns.SIZE_MIN, ns.SIZE_MIN, ns.SIZE_MAX, ns.SIZE_MAX)
+    then
         button:HookScript("OnMouseUp", ns.Safe(save)) -- the template ends the resize; this saves where it ended
     else
         button = CreateFrame("Button", nil, screen)
@@ -65,10 +69,13 @@ local function buildGrip()
         button:SetScript("OnMouseDown", function()
             screen:StartSizing("BOTTOMRIGHT")
         end)
-        button:SetScript("OnMouseUp", ns.Safe(function()
-            screen:StopMovingOrSizing()
-            save()
-        end))
+        button:SetScript(
+            "OnMouseUp",
+            ns.Safe(function()
+                screen:StopMovingOrSizing()
+                save()
+            end)
+        )
     end
     button:SetSize(16, 16)
     button:SetPoint("BOTTOMRIGHT", screen, "BOTTOMRIGHT", -2, 2)
@@ -201,36 +208,45 @@ end
 -- Each step of a shot gets its own fallback timer; one left over from an earlier step or shot does nothing.
 local function arm(token)
     local step = token.step
-    C_Timer.After(SHOT_TIMEOUT, ns.Safe(function()
-        if token.step == step then
-            finish(token, "timeout")
-        end
-    end))
+    C_Timer.After(
+        SHOT_TIMEOUT,
+        ns.Safe(function()
+            if token.step == step then
+                finish(token, "timeout")
+            end
+        end)
+    )
 end
 
 -- shoot after a moment, so the hidden widgets (or the pair's new fill) have left the rendered frame
 local function snap(token, wait)
-    C_Timer.After(wait, ns.Safe(function()
-        if shot == token and not pcall(Screenshot) then
-            finish(token, "failed")
-        end
-    end))
+    C_Timer.After(
+        wait,
+        ns.Safe(function()
+            if shot == token and not pcall(Screenshot) then
+                finish(token, "failed")
+            end
+        end)
+    )
 end
 
-events:SetScript("OnEvent", ns.Safe(function(_, event)
-    local token = shot
-    if not token then
-        return
-    end
-    if event == "SCREENSHOT_SUCCEEDED" and token.fills and token.step < #token.fills then
-        token.step = token.step + 1
-        ns.ApplyFill(token.fills[token.step])
-        snap(token, PAIR_GAP)
-        arm(token)
-        return
-    end
-    finish(token, event == "SCREENSHOT_SUCCEEDED" and "saved" or "failed")
-end))
+events:SetScript(
+    "OnEvent",
+    ns.Safe(function(_, event)
+        local token = shot
+        if not token then
+            return
+        end
+        if event == "SCREENSHOT_SUCCEEDED" and token.fills and token.step < #token.fills then
+            token.step = token.step + 1
+            ns.ApplyFill(token.fills[token.step])
+            snap(token, PAIR_GAP)
+            arm(token)
+            return
+        end
+        finish(token, event == "SCREENSHOT_SUCCEEDED" and "saved" or "failed")
+    end)
+)
 
 -- The image should hold the pure fill: no controls, grip, border or tooltip, in the format picked in the window
 -- (PNG by default: JPEG, the client's default, smears the edges you want to key out). pair: two shots, on black then
@@ -291,10 +307,13 @@ ns.inits[#ns.inits + 1] = function()
         screen:SetResizeBounds(ns.SIZE_MIN, ns.SIZE_MIN, ns.SIZE_MAX, ns.SIZE_MAX)
     end
     screen:SetScript("OnDragStart", screen.StartMoving)
-    screen:SetScript("OnDragStop", ns.Safe(function()
-        screen:StopMovingOrSizing()
-        save()
-    end))
+    screen:SetScript(
+        "OnDragStop",
+        ns.Safe(function()
+            screen:StopMovingOrSizing()
+            save()
+        end)
+    )
     fill = screen:CreateTexture(nil, "BACKGROUND")
     fill:SetAllPoints(screen)
     border = buildBorder()

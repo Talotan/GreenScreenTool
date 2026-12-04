@@ -22,8 +22,12 @@ ns.inits = {} -- functions run once the saved variables are loaded
 local function defaults()
     return {
         schema = SCHEMA,
-        x = 0, y = 0, w = 400, h = 300, -- the screen: centre offset from the middle of the UI, and size
-        cx = 360, cy = 0, -- the controls: just right of the default screen
+        x = 0,
+        y = 0,
+        w = 400,
+        h = 300, -- the screen: centre offset from the middle of the UI, and size
+        cx = 360,
+        cy = 0, -- the controls: just right of the default screen
         colour = { 0, 1, 0 },
         texture = "solid",
         layer = 3, -- Medium
@@ -104,8 +108,12 @@ local function sanitise(db)
 end
 
 function ns.Hex(c)
-    return string.format("#%02X%02X%02X", math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5),
-        math.floor(c[3] * 255 + 0.5))
+    return string.format(
+        "#%02X%02X%02X",
+        math.floor(c[1] * 255 + 0.5),
+        math.floor(c[2] * 255 + 0.5),
+        math.floor(c[3] * 255 + 0.5)
+    )
 end
 
 -- CVars ----------------------------------------------------------------------------------------------------------
@@ -214,9 +222,17 @@ end
 local function status()
     local db = ns.db
     local layer = ns.LAYER_NAMES[db.layer]:lower()
-    ns.Print(string.format("layer %s, texture %s, colour %s, size %.0fx%.0f, format %s", layer,
-        db.texture, ns.Hex(db.colour), db.w, db.h,
-        ns.Label(ns.FORMATS, db.format) .. (db.format == "jpg" and " quality " .. db.quality or "")))
+    ns.Print(
+        string.format(
+            "layer %s, texture %s, colour %s, size %.0fx%.0f, format %s",
+            layer,
+            db.texture,
+            ns.Hex(db.colour),
+            db.w,
+            db.h,
+            ns.Label(ns.FORMATS, db.format) .. (db.format == "jpg" and " quality " .. db.quality or "")
+        )
+    )
 end
 
 SLASH_GREENSCREENTOOL1 = "/greenscreentool"
@@ -241,21 +257,24 @@ end)
 
 local loader = CreateFrame("Frame")
 loader:RegisterEvent("ADDON_LOADED")
-loader:SetScript("OnEvent", ns.Safe(function(self, _, name)
-    if name ~= ADDON then
-        return
-    end
-    self:UnregisterEvent("ADDON_LOADED") -- nothing else is watched at rest
-    if type(GreenScreenToolDB) ~= "table" then
-        GreenScreenToolDB = {}
-    end
-    ns.db = GreenScreenToolDB
-    sanitise(ns.db)
-    ns.RestoreCVars() -- a shot was cut short by a crash or logout: the client's settings come back now
-    for _, init in ipairs(ns.inits) do
-        local ok, err = pcall(init)
-        if not ok then
-            ns.Fail(err)
+loader:SetScript(
+    "OnEvent",
+    ns.Safe(function(self, _, name)
+        if name ~= ADDON then
+            return
         end
-    end
-end))
+        self:UnregisterEvent("ADDON_LOADED") -- nothing else is watched at rest
+        if type(GreenScreenToolDB) ~= "table" then
+            GreenScreenToolDB = {}
+        end
+        ns.db = GreenScreenToolDB
+        sanitise(ns.db)
+        ns.RestoreCVars() -- a shot was cut short by a crash or logout: the client's settings come back now
+        for _, init in ipairs(ns.inits) do
+            local ok, err = pcall(init)
+            if not ok then
+                ns.Fail(err)
+            end
+        end
+    end)
+)

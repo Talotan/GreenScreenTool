@@ -94,9 +94,12 @@ local function buildWindow()
         f.TitleText:SetText("Green Screen Tool")
     end
     if used == "BackdropTemplate" then
-        f:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-            edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 16,
-            insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+        f:SetBackdrop({
+            bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+            edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+            edgeSize = 16,
+            insets = { left = 4, right = 4, top = 4, bottom = 4 },
+        })
     elseif not used then
         local bg = f:CreateTexture(nil, "BACKGROUND")
         bg:SetAllPoints(f)
@@ -129,11 +132,14 @@ local function buildWindow()
     bar:SetScript("OnDragStart", function()
         f:StartMoving()
     end)
-    bar:SetScript("OnDragStop", ns.Safe(function()
-        f:StopMovingOrSizing()
-        ns.SaveCentre(f, "cx", "cy")
-        ns.db.cy = ns.db.cy + extraHeight() / 2
-    end))
+    bar:SetScript(
+        "OnDragStop",
+        ns.Safe(function()
+            f:StopMovingOrSizing()
+            ns.SaveCentre(f, "cx", "cy")
+            ns.db.cy = ns.db.cy + extraHeight() / 2
+        end)
+    )
     ns.controls = f
 end
 
@@ -177,11 +183,13 @@ local function chooser(text, y, list, current, choose)
     if ok and dd and dd.SetupMenu and pcall(dd.SetupMenu, dd, setup) then
         dd:SetSize(CONTROL_W, 26)
         dd:SetPoint("RIGHT", f, "TOPRIGHT", -PAD, y)
-        return dd, nil, function()
-            if dd.GenerateMenu then
-                dd:GenerateMenu()
+        return dd,
+            nil,
+            function()
+                if dd.GenerateMenu then
+                    dd:GenerateMenu()
+                end
             end
-        end
     end
     if ok and dd then
         dd:Hide()
@@ -219,9 +227,13 @@ local function newSlider(width, onChange)
     local ok, host = pcall(CreateFrame, "Frame", nil, f, "MinimalSliderWithSteppersTemplate")
     if ok and host and host.Slider and mixin and pcall(host.Init, host, ns.db.quality, lo, hi, hi - lo, {}) then
         host:SetSize(width, 20)
-        host:RegisterCallback(mixin.Event.OnValueChanged, ns.Safe(function(_, value)
-            onChange(value)
-        end), host)
+        host:RegisterCallback(
+            mixin.Event.OnValueChanged,
+            ns.Safe(function(_, value)
+                onChange(value)
+            end),
+            host
+        )
         return host, function(value)
             host.Slider:SetValue(value)
         end
@@ -241,9 +253,12 @@ local function newSlider(width, onChange)
     slider:SetMinMaxValues(lo, hi)
     slider:SetValueStep(1)
     slider:SetObeyStepOnDrag(true)
-    slider:SetScript("OnValueChanged", ns.Safe(function(_, value)
-        onChange(value)
-    end))
+    slider:SetScript(
+        "OnValueChanged",
+        ns.Safe(function(_, value)
+            onChange(value)
+        end)
+    )
     return slider, function(value)
         slider:SetValue(value)
     end
@@ -280,7 +295,10 @@ local function openPicker()
     end
     local r, g, b = ns.db.colour[1], ns.db.colour[2], ns.db.colour[3]
     ColorPickerFrame:SetupColorPickerAndShow({
-        r = r, g = g, b = b, hasOpacity = false,
+        r = r,
+        g = g,
+        b = b,
+        hasOpacity = false,
         swatchFunc = ns.Safe(function()
             ns.SetColour(ColorPickerFrame:GetColorRGB())
         end),
@@ -303,9 +321,12 @@ local function resetIcon(y)
         art:SetTexture("Interface\\Buttons\\UI-RefreshButton")
     end
     b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-    b:SetScript("OnClick", ns.Safe(function()
-        ns.SetColour(0, 1, 0)
-    end))
+    b:SetScript(
+        "OnClick",
+        ns.Safe(function()
+            ns.SetColour(0, 1, 0)
+        end)
+    )
     if b.SetMotionScriptsWhileDisabled then
         b:SetMotionScriptsWhileDisabled(true)
     end
@@ -334,15 +355,18 @@ local function colourRow(y)
     ui.face = swatch:CreateTexture(nil, "ARTWORK")
     ui.face:SetPoint("TOPLEFT", swatch, "TOPLEFT", 2, -2)
     ui.face:SetPoint("BOTTOMRIGHT", swatch, "BOTTOMRIGHT", -2, 2)
-    swatch:SetScript("OnClick", ns.Safe(function(_, mouse)
-        if ns.db.texture ~= "solid" then
-            return
-        elseif mouse == "RightButton" then
-            ns.SetColour(0, 1, 0)
-        else
-            openPicker()
-        end
-    end))
+    swatch:SetScript(
+        "OnClick",
+        ns.Safe(function(_, mouse)
+            if ns.db.texture ~= "solid" then
+                return
+            elseif mouse == "RightButton" then
+                ns.SetColour(0, 1, 0)
+            else
+                openPicker()
+            end
+        end)
+    )
     tip(swatch, function(tt)
         tt:SetText("Colour", 1, 1, 1)
         if ns.db.texture == "solid" then
@@ -377,8 +401,14 @@ local function shotRow()
         ns.TakeCutoutPair()
     end, function(tt)
         tt:AddLine("Two pictures a second apart: the screen black, then white.", 1, 0.82, 0, true)
-        tt:AddLine("tools/cutout.py on GitHub makes them one image with true transparency, soft edges and "
-            .. "shadows included. Keep the view still between the two.", 0.7, 0.7, 0.7, true)
+        tt:AddLine(
+            "tools/cutout.py on GitHub makes them one image with true transparency, soft edges and "
+                .. "shadows included. Keep the view still between the two.",
+            0.7,
+            0.7,
+            0.7,
+            true
+        )
     end)
 end
 
