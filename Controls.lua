@@ -1,10 +1,12 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 local ADDON, ns = ...
+local kit = ns.kit
 
--- The control window: layer, texture, colour, screenshot format (and JPEG quality) and the screenshot button.
+-- The control window: layer, texture, colour, screenshot format (and JPEG quality) and the screenshot buttons. The
+-- window itself is the kit's (kit.NewWindow: ButtonFrameTemplate, Esc, its own close OnClick, dragged by the title).
 
 local NAME = "GreenScreenToolControls"
-local WIDTH, HEIGHT, PAD, ROW = 290, 206, 16, 32 -- HEIGHT: without the quality row
+local WIDTH, HEIGHT, PAD, ROW = ns.CONTROLS_W, ns.CONTROLS_H, 16, 32 -- HEIGHT: without the quality row
 local CONTROL_W = 200 -- the right-hand column
 local LEVEL = 100 -- well above the screen's level 1, so the screen never covers this window
 local GREEN = "|cff00ff00" -- click hints
@@ -21,9 +23,27 @@ local function extraHeight()
     return ns.db.format == "jpg" and ROW or 0
 end
 
--- The saved spot is the centre of the short window, so the extra row grows downwards and the title stays put.
+-- The window hangs from its top edge, so the JPEG row grows downwards and the title stays put.
 local function place()
-    ns.PlaceCentre(f, ns.db.cx, ns.db.cy - extraHeight() / 2)
+    local p = ns.db.controlsPos
+    f:ClearAllPoints()
+    if not pcall(f.SetPoint, f, p[1], UIParent, p[2], p[3], p[4]) then
+        ns.db.controlsPos = kit.Default("controlsPos")
+        p = ns.db.controlsPos
+        f:ClearAllPoints()
+        f:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+    end
+end
+
+-- After a drag the client anchors the window its own way (and the kit saves that). Save its top edge instead.
+local function saveTop()
+    local x = f:GetCenter()
+    local top = f:GetTop()
+    local ux, uy = UIParent:GetCenter()
+    if x and top and ux then
+        ns.db.controlsPos = { "TOP", "CENTER", math.floor(x - ux + 0.5), math.floor(top - uy + 0.5) }
+        place()
+    end
 end
 
 local function tip(widget, fill)
@@ -50,71 +70,12 @@ local function button(text, width, x, y, onClick)
     b:SetSize(width, 22)
     b:SetPoint("RIGHT", f, "TOPRIGHT", x, y)
     b:SetText(text)
-    b:SetScript("OnClick", ns.Safe(onClick))
+    b:SetScript("OnClick", kit.Safe("button " .. text, onClick))
     return b
 end
 
--- The window: the client's own, then a simpler one, then a plain frame with a close button and a title.
 local function buildWindow()
-    local used
-    for _, template in ipairs({ "ButtonFrameTemplate", "BasicFrameTemplateWithInset", "BackdropTemplate" }) do
-        local ok, made = pcall(CreateFrame, "Frame", NAME, UIParent, template)
-        if ok and made then
-            f, used = made, template
-            break
-        end
-    end
-    f = f or CreateFrame("Frame", NAME, UIParent)
-    f:Hide() -- new frames start shown
-    if ButtonFrameTemplate_HidePortrait then
-        pcall(ButtonFrameTemplate_HidePortrait, f)
-    end
-    if ButtonFrameTemplate_HideButtonBar then
-        pcall(ButtonFrameTemplate_HideButtonBar, f)
-    end
-    -- no row of filter buttons under the title, so the inset starts right below it
-    if ButtonFrameTemplate_HideAttic then
-        pcall(ButtonFrameTemplate_HideAttic, f)
-    end
-    if not f.CloseButton then
-        local ok, close = pcall(CreateFrame, "Button", nil, f, "UIPanelCloseButton")
-        if not (ok and close) then
-            close = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-            close:SetText("X")
-        end
-        close:SetSize(24, 24)
-        close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2)
-        f.CloseButton = close
-    end
-    if f.SetTitle then
-        f:SetTitle("Green Screen Tool")
-    else
-        f.TitleText = f.TitleText or f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        f.TitleText:SetPoint("TOP", f, "TOP", 0, -6)
-        f.TitleText:SetText("Green Screen Tool")
-    end
-    if used == "BackdropTemplate" then
-        f:SetBackdrop({
-            bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-            edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-            edgeSize = 16,
-            insets = { left = 4, right = 4, top = 4, bottom = 4 },
-        })
-    elseif not used then
-        local bg = f:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints(f)
-        bg:SetColorTexture(0.05, 0.05, 0.08, 0.92)
-    end
-    f:SetSize(WIDTH, HEIGHT)
-    f:SetToplevel(true)
-    f:SetMovable(true)
-    f:SetClampedToScreen(true)
-    f:EnableMouse(true) -- swallow clicks; dragging is the title bar's job
-    table.insert(UISpecialFrames, NAME) -- Esc closes it
-    -- the stock X calls HideUIPanel, which the client refuses addon code in combat
-    f.CloseButton:SetScript("OnClick", function()
-        ns.Close()
-    end)
+    f = kit.NewWindow({ name = NAME, title = kit.title, width = WIDTH, height = HEIGHT, posKey = "controlsPos" })
     -- Esc, the X and the minimap all end up here: closing the controls closes the screen, except for a screenshot
     f:SetScript("OnHide", function()
         f:StopMovingOrSizing()
@@ -123,23 +84,8 @@ local function buildWindow()
             ns.Close()
         end
     end)
-    local bar = CreateFrame("Frame", nil, f)
-    ui.bar = bar
-    bar:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-    bar:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -28, -24)
-    bar:EnableMouse(true)
-    bar:RegisterForDrag("LeftButton")
-    bar:SetScript("OnDragStart", function()
-        f:StartMoving()
-    end)
-    bar:SetScript(
-        "OnDragStop",
-        ns.Safe(function()
-            f:StopMovingOrSizing()
-            ns.SaveCentre(f, "cx", "cy")
-            ns.db.cy = ns.db.cy + extraHeight() / 2
-        end)
-    )
+    ui.bar = f.dragBar
+    f.dragBar:HookScript("OnDragStop", kit.Safe("controls drag", saveTop))
     ns.controls = f
 end
 
@@ -229,7 +175,7 @@ local function newSlider(width, onChange)
         host:SetSize(width, 20)
         host:RegisterCallback(
             mixin.Event.OnValueChanged,
-            ns.Safe(function(_, value)
+            kit.Safe("quality slider", function(_, value)
                 onChange(value)
             end),
             host
@@ -255,7 +201,7 @@ local function newSlider(width, onChange)
     slider:SetObeyStepOnDrag(true)
     slider:SetScript(
         "OnValueChanged",
-        ns.Safe(function(_, value)
+        kit.Safe("quality slider", function(_, value)
             onChange(value)
         end)
     )
@@ -299,10 +245,10 @@ local function openPicker()
         g = g,
         b = b,
         hasOpacity = false,
-        swatchFunc = ns.Safe(function()
+        swatchFunc = kit.Safe("colour picker", function()
             ns.SetColour(ColorPickerFrame:GetColorRGB())
         end),
-        cancelFunc = ns.Safe(function()
+        cancelFunc = kit.Safe("colour picker cancel", function()
             ns.SetColour(r, g, b)
         end),
     })
@@ -323,7 +269,7 @@ local function resetIcon(y)
     b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     b:SetScript(
         "OnClick",
-        ns.Safe(function()
+        kit.Safe("colour reset", function()
             ns.SetColour(0, 1, 0)
         end)
     )
@@ -357,7 +303,7 @@ local function colourRow(y)
     ui.face:SetPoint("BOTTOMRIGHT", swatch, "BOTTOMRIGHT", -2, 2)
     swatch:SetScript(
         "OnClick",
-        ns.Safe(function(_, mouse)
+        kit.Safe("swatch click", function(_, mouse)
             if ns.db.texture ~= "solid" then
                 return
             elseif mouse == "RightButton" then
@@ -383,7 +329,7 @@ local function shotButton(text, onClick, explain)
     local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     b:SetHeight(26)
     b:SetText(text)
-    b:SetScript("OnClick", ns.Safe(onClick))
+    b:SetScript("OnClick", kit.Safe("shot button", onClick))
     tip(b, function(tt)
         tt:SetText(text, 1, 1, 1)
         explain(tt)
@@ -451,7 +397,7 @@ function ns.ApplyControls()
     end
 end
 
-ns.inits[#ns.inits + 1] = function()
+kit.OnLoad(function()
     buildWindow()
     layerRow(rowY(1))
     textureRow(rowY(2))
@@ -461,4 +407,4 @@ ns.inits[#ns.inits + 1] = function()
     qualityRow(rowY(5))
     shotRow()
     ns.ApplyControls()
-end
+end)

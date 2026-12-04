@@ -25,6 +25,9 @@ For a clean cutout with soft edges and shadows intact, press **Cutout pair** ins
 Use the minimap button or `/greenscreentool` again to close it. Closing the control window (the X or Esc) closes the
 screen too. Nothing opens at login, and the screen's position, size and settings are remembered.
 
+Don't want the minimap button? Shift + right-click it, or untick **Show minimap button** in Esc > Options > AddOns >
+Green Screen Tool. `/greenscreentool minimap on` brings it back. The addon compartment entry stays either way.
+
 ## Controls
 
 | Control | What it does |
@@ -40,8 +43,13 @@ screen too. Nothing opens at login, and the screen's position, size and settings
 | Command | What it does |
 |---|---|
 | `/greenscreentool` or `/gstool` | Open or close the tool |
-| `/greenscreentool reset` | Restore the default position, size, colour, texture, layer and format, and open |
-| `/greenscreentool status` | Print the current settings |
+| `/greenscreentool reset` | Colour, texture, layer and format back to the defaults, and open. Where the screen and the window are, and the screen's size, stay |
+| `/greenscreentool minimap on` or `off` | Show or hide the minimap button |
+| `/greenscreentool status` | A report to copy into a bug report: version, settings and any errors |
+| `/greenscreentool help` | The list of commands |
+
+The minimap button: left-click opens or closes the tool, right-click opens its page in the game's options, Shift +
+right-click hides the button.
 
 ## Screenshots
 

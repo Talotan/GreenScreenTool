@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 local ADDON, ns = ...
+local kit = ns.kit
 
 -- The backdrop: one opaque fill you drag and resize, with a border and a resize grip that the screenshot hides.
 
@@ -60,7 +61,8 @@ local function buildGrip()
         and button.Init
         and pcall(button.Init, button, screen, ns.SIZE_MIN, ns.SIZE_MIN, ns.SIZE_MAX, ns.SIZE_MAX)
     then
-        button:HookScript("OnMouseUp", ns.Safe(save)) -- the template ends the resize; this saves where it ended
+        -- the template ends the resize; this saves where it ended
+        button:HookScript("OnMouseUp", kit.Safe("resize save", save))
     else
         button = CreateFrame("Button", nil, screen)
         button:SetNormalTexture(GRIP_ART .. "Up")
@@ -71,7 +73,7 @@ local function buildGrip()
         end)
         button:SetScript(
             "OnMouseUp",
-            ns.Safe(function()
+            kit.Safe("resize save", function()
                 screen:StopMovingOrSizing()
                 save()
             end)
@@ -202,7 +204,7 @@ local function finish(token, outcome)
     if outcome == "saved" and token.fills then
         outcome = "pair"
     end
-    ns.Print(SAID[outcome]:format(ns.Label(ns.FORMATS, token.format)))
+    kit.Print(SAID[outcome]:format(ns.Label(ns.FORMATS, token.format)))
 end
 
 -- Each step of a shot gets its own fallback timer; one left over from an earlier step or shot does nothing.
@@ -210,7 +212,7 @@ local function arm(token)
     local step = token.step
     C_Timer.After(
         SHOT_TIMEOUT,
-        ns.Safe(function()
+        kit.Safe("shot timeout", function()
             if token.step == step then
                 finish(token, "timeout")
             end
@@ -222,7 +224,7 @@ end
 local function snap(token, wait)
     C_Timer.After(
         wait,
-        ns.Safe(function()
+        kit.Safe("shot snap", function()
             if shot == token and not pcall(Screenshot) then
                 finish(token, "failed")
             end
@@ -232,7 +234,7 @@ end
 
 events:SetScript(
     "OnEvent",
-    ns.Safe(function(_, event)
+    kit.Safe("shot event", function(_, event)
         local token = shot
         if not token then
             return
@@ -294,7 +296,7 @@ end
 
 -- Build -----------------------------------------------------------------------------------------------------------
 
-ns.inits[#ns.inits + 1] = function()
+kit.OnLoad(function()
     screen = CreateFrame("Frame", nil, UIParent)
     screen:Hide() -- new frames start shown
     ns.screen = screen
@@ -309,7 +311,7 @@ ns.inits[#ns.inits + 1] = function()
     screen:SetScript("OnDragStart", screen.StartMoving)
     screen:SetScript(
         "OnDragStop",
-        ns.Safe(function()
+        kit.Safe("screen drag", function()
             screen:StopMovingOrSizing()
             save()
         end)
@@ -321,9 +323,9 @@ ns.inits[#ns.inits + 1] = function()
     ns.border, ns.grip = border, grip
     -- the picker is Blizzard's: watch it, never touch it
     if ColorPickerFrame and ColorPickerFrame.HookScript then
-        local relayer = ns.Safe(ns.ApplyLayer)
+        local relayer = kit.Safe("picker relayer", ns.ApplyLayer)
         ColorPickerFrame:HookScript("OnShow", relayer)
         ColorPickerFrame:HookScript("OnHide", relayer)
     end
     ns.ApplyScreen()
-end
+end)

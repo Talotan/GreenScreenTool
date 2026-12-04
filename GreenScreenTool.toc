@@ -35,3 +35,4 @@ Core.lua
 Screen.lua
 Controls.lua
 Minimap.lua
+Options.lua

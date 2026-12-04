@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 local ADDON, ns = ...
+local kit = ns.kit
 
--- Green Screen Tool: a solid backdrop for clean screenshots of addon frames and effects. Core holds the saved settings,
--- the open/close logic and the slash command. Screen.lua is the backdrop (and the screenshot), Controls.lua the
--- window that drives it, Minimap.lua the launcher.
+-- Green Screen Tool: a solid backdrop for clean screenshots of addon frames and effects (forever-kit tier 2).
+-- Core holds the saved settings, the open/close logic and the slash command. Screen.lua is the backdrop (and the
+-- screenshot), Controls.lua the window that drives it, Minimap.lua the launcher and the Settings page.
 
-local SCHEMA = 1
 local POS_MAX = 20000
 -- the client settings a shot changes, and the saved field that remembers each one until it is put back
 local CVARS = { screenshotFormat = "restoreFormat", screenshotQuality = "restoreQuality" }
@@ -17,60 +17,74 @@ ns.LAYER_NAMES = { "Background", "Low", "Medium", "High", "Dialog", "Fullscreen"
 ns.LAYER_HIGH, ns.LAYER_DIALOG = 4, 5
 ns.TEXTURES = { { "solid", "Solid" }, { "grass", "Grass" }, { "snow", "Snow" }, { "sand", "Sand" } }
 ns.FORMATS = { { "png", "PNG" }, { "tga", "TGA" }, { "jpg", "JPEG" } } -- screenshot file formats
-ns.inits = {} -- functions run once the saved variables are loaded
+ns.CONTROLS_W, ns.CONTROLS_H = 290, 206 -- the control window, without the JPEG quality row
 
-local function defaults()
-    return {
-        schema = SCHEMA,
+local function keys(list)
+    local out = {}
+    for i, entry in ipairs(list) do
+        out[i] = entry[1]
+    end
+    return out
+end
+
+local function finite(v)
+    return type(v) == "number" and v == v and v > -math.huge and v < math.huge
+end
+
+local DB_SPEC = {
+    name = "GreenScreenToolDB",
+    schema = 2,
+    defaults = {
         x = 0,
         y = 0,
         w = 400,
         h = 300, -- the screen: centre offset from the middle of the UI, and size
-        cx = 360,
-        cy = 0, -- the controls: just right of the default screen
+        -- the controls' top edge, just right of the default screen (kit.NewWindow's saved anchor)
+        controlsPos = { "TOP", "CENTER", 360, ns.CONTROLS_H / 2 },
         colour = { 0, 1, 0 },
         texture = "solid",
         layer = 3, -- Medium
         format = "png", -- lossless
         quality = 10, -- for JPEG: the best
-        minimap = {}, -- LibDBIcon's own table
-    }
-end
+        minimap = { hide = false }, -- LibDBIcon's own table
+    },
+    ranges = {
+        x = { -POS_MAX, POS_MAX },
+        y = { -POS_MAX, POS_MAX },
+        w = { ns.SIZE_MIN, ns.SIZE_MAX },
+        h = { ns.SIZE_MIN, ns.SIZE_MAX },
+        ["colour.1"] = { 0, 1 },
+        ["colour.2"] = { 0, 1 },
+        ["colour.3"] = { 0, 1 },
+        layer = { 1, #ns.LAYERS },
+        quality = { ns.QUALITY_MIN, ns.QUALITY_MAX },
+    },
+    choices = { texture = keys(ns.TEXTURES), format = keys(ns.FORMATS) },
+    -- Reset keeps what the player placed (the screen's spot and size, the window's spot, the minimap button) and a
+    -- shot's pending CVar restore.
+    keep = { "x", "y", "w", "h", "controlsPos", "minimap", "restoreFormat", "restoreQuality" },
+    migrations = {
+        -- 1.1.0 saved the control window's centre as cx, cy (offsets from the middle of the UI, the window then
+        -- CONTROLS_H high); the kit's window saves an anchor. Its top edge stays where it was.
+        [2] = function(db)
+            local cx, cy = db.cx, db.cy
+            if finite(cx) and finite(cy) then
+                local x = math.floor(math.max(-POS_MAX, math.min(POS_MAX, cx)) + 0.5)
+                local y = math.floor(math.max(-POS_MAX, math.min(POS_MAX, cy)) + ns.CONTROLS_H / 2 + 0.5)
+                db.controlsPos = { "TOP", "CENTER", x, y }
+            end
+            db.cx, db.cy = nil, nil
+        end,
+    },
+}
 
--- Errors ---------------------------------------------------------------------------------------------------------
-
-local failed = false
-
-function ns.Print(text)
-    print("|cff33ff99Green Screen Tool|r: " .. text)
-end
-
--- Never throw into the game: the first error is shown once, then it is quiet.
-function ns.Fail(err)
-    if not failed then
-        failed = true
-        ns.Print("an error occurred (" .. tostring(err) .. "). Further errors are not shown.")
-    end
-end
-
-function ns.Safe(fn)
-    return function(...)
-        local ok, err = pcall(fn, ...)
-        if not ok then
-            ns.Fail(err)
-        end
-    end
-end
-
--- Saved variables ------------------------------------------------------------------------------------------------
-
-local function num(v, default, lo, hi)
+-- A number clamped to lo..hi, else the default (NaN and non-numbers too).
+function ns.Num(v, default, lo, hi)
     if type(v) ~= "number" or v ~= v then
         return default
     end
     return math.max(lo, math.min(hi, v))
 end
-ns.Num = num
 
 -- The shown name of a key in a { key, name } list, or nil for an unknown key.
 function ns.Label(list, key)
@@ -81,25 +95,20 @@ function ns.Label(list, key)
     end
 end
 
-local function sanitise(db)
-    local d = defaults()
-    db.schema = SCHEMA
-    db.x, db.y = num(db.x, d.x, -POS_MAX, POS_MAX), num(db.y, d.y, -POS_MAX, POS_MAX)
-    db.cx, db.cy = num(db.cx, d.cx, -POS_MAX, POS_MAX), num(db.cy, d.cy, -POS_MAX, POS_MAX)
-    db.w, db.h = num(db.w, d.w, ns.SIZE_MIN, ns.SIZE_MAX), num(db.h, d.h, ns.SIZE_MIN, ns.SIZE_MAX)
-    local c = type(db.colour) == "table" and db.colour or {}
-    db.colour = { num(c[1], d.colour[1], 0, 1), num(c[2], d.colour[2], 0, 1), num(c[3], d.colour[3], 0, 1) }
-    db.layer = math.floor(num(db.layer, d.layer, 1, #ns.LAYERS) + 0.5)
-    if not ns.Label(ns.TEXTURES, db.texture) then
-        db.texture = d.texture
+-- What the kit's InitDB leaves to the addon: whole numbers for the steps, and the kept keys (which InitDB fills
+-- only when missing, never retypes).
+local function tidy(db)
+    for _, k in ipairs({ "x", "y", "w", "h" }) do
+        if type(db[k]) ~= "number" then
+            db[k] = kit.Default(k)
+        end
     end
-    if not ns.Label(ns.FORMATS, db.format) then
-        db.format = d.format
+    local pos = db.controlsPos
+    if type(pos) ~= "table" or type(pos[1]) ~= "string" or not finite(pos[3]) or not finite(pos[4]) then
+        db.controlsPos = kit.Default("controlsPos")
     end
-    if type(db.minimap) ~= "table" then
-        db.minimap = d.minimap
-    end
-    db.quality = math.floor(num(db.quality, d.quality, ns.QUALITY_MIN, ns.QUALITY_MAX) + 0.5)
+    db.layer = math.floor(db.layer + 0.5)
+    db.quality = math.floor(db.quality + 0.5)
     for _, key in pairs(CVARS) do
         if type(db[key]) ~= "string" or #db[key] > 12 then
             db[key] = nil
@@ -163,8 +172,8 @@ function ns.SaveCentre(frame, keyX, keyY)
     if not (cx and ux) then
         return
     end
-    local x = num(math.floor(cx - ux + 0.5), 0, -POS_MAX, POS_MAX)
-    local y = num(math.floor(cy - uy + 0.5), 0, -POS_MAX, POS_MAX)
+    local x = ns.Num(math.floor(cx - ux + 0.5), 0, -POS_MAX, POS_MAX)
+    local y = ns.Num(math.floor(cy - uy + 0.5), 0, -POS_MAX, POS_MAX)
     ns.db[keyX], ns.db[keyY] = x, y
     ns.PlaceCentre(frame, x, y)
 end
@@ -201,13 +210,11 @@ function ns.Toggle()
     end
 end
 
--- Everything back to the defaults except the minimap button's place; leaves the tool open.
+-- Colour, texture, layer and format back to the defaults; where things are (and how big the screen is) stays.
+-- Leaves the tool open.
 function ns.Reset()
-    for k, v in pairs(defaults()) do
-        if k ~= "minimap" then
-            ns.db[k] = v
-        end
-    end
+    kit.ResetDB()
+    tidy(ns.db)
     if ns.ApplyScreen then
         ns.ApplyScreen()
     end
@@ -215,66 +222,34 @@ function ns.Reset()
         ns.ApplyControls()
     end
     ns.Open()
+    kit.Print("colour, texture, layer and format are back to the defaults.")
 end
-
--- Slash command ------------------------------------------------------------------------------------------------
-
-local function status()
-    local db = ns.db
-    local layer = ns.LAYER_NAMES[db.layer]:lower()
-    ns.Print(
-        string.format(
-            "layer %s, texture %s, colour %s, size %.0fx%.0f, format %s",
-            layer,
-            db.texture,
-            ns.Hex(db.colour),
-            db.w,
-            db.h,
-            ns.Label(ns.FORMATS, db.format) .. (db.format == "jpg" and " quality " .. db.quality or "")
-        )
-    )
-end
-
-SLASH_GREENSCREENTOOL1 = "/greenscreentool"
-SLASH_GREENSCREENTOOL2 = "/gstool"
-SlashCmdList.GREENSCREENTOOL = ns.Safe(function(msg)
-    if not ns.db then
-        return
-    end
-    local arg = (msg or ""):match("^%s*(%S*)"):lower()
-    if arg == "" then
-        ns.Toggle()
-    elseif arg == "reset" then
-        ns.Reset()
-    elseif arg == "status" then
-        status()
-    else
-        ns.Print("usage: /greenscreentool (open or close), /greenscreentool reset, /greenscreentool status")
-    end
-end)
 
 -- Load -----------------------------------------------------------------------------------------------------------
 
-local loader = CreateFrame("Frame")
-loader:RegisterEvent("ADDON_LOADED")
-loader:SetScript(
-    "OnEvent",
-    ns.Safe(function(self, _, name)
-        if name ~= ADDON then
-            return
-        end
-        self:UnregisterEvent("ADDON_LOADED") -- nothing else is watched at rest
-        if type(GreenScreenToolDB) ~= "table" then
-            GreenScreenToolDB = {}
-        end
-        ns.db = GreenScreenToolDB
-        sanitise(ns.db)
-        ns.RestoreCVars() -- a shot was cut short by a crash or logout: the client's settings come back now
-        for _, init in ipairs(ns.inits) do
-            local ok, err = pcall(init)
-            if not ok then
-                ns.Fail(err)
-            end
-        end
-    end)
-)
+local function settingsLine()
+    local db = ns.db
+    local format = ns.Label(ns.FORMATS, db.format) .. (db.format == "jpg" and " quality " .. db.quality or "")
+    return string.format(
+        "Screen: layer %s, texture %s, colour %s, size %.0fx%.0f, format %s",
+        ns.LAYER_NAMES[db.layer]:lower(),
+        db.texture,
+        ns.Hex(db.colour),
+        db.w,
+        db.h,
+        format
+    )
+end
+
+kit.OnLoad(function()
+    ns.db = kit.InitDB(DB_SPEC)
+    tidy(ns.db)
+    ns.RestoreCVars() -- a shot was cut short by a crash or logout: the client's settings come back now
+    kit.InitSlash({
+        commands = { "/greenscreentool", "/gstool" },
+        open = ns.Toggle,
+        openHelp = "open or close the tool",
+    })
+    kit.AddCommand("reset", "colour, texture, layer and format back to the defaults", ns.Reset)
+    kit.AddStatus(settingsLine)
+end)
