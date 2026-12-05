@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0
+
+- **The minimap button can be hidden:** Shift + right-click it, or untick **Show minimap button** on the new page in
+  Esc > Options > AddOns > Green Screen Tool. `/greenscreentool minimap on` brings it back.
+- Right-click the minimap button to open that page.
+- `/greenscreentool reset` now keeps where the screen and the control window are, and the screen's size. It puts
+  back the colour, texture, layer and format.
+- `/greenscreentool status` opens a report you can copy into a bug report: version, settings and any errors.
+  `/greenscreentool help` lists the commands.
+- Errors are caught and counted instead of interrupting you, and `status` shows them.
+- Chat messages start with the addon's name in gold, like other addons.
+
 ## 1.1.0
 
 - **Cutout pair:** one button takes the same view on black and then on white. The new `tools/cutout.py` (on GitHub)
