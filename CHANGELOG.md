@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+- Listed under **Development Tools** in the AddOns list (was Miscellaneous).
+
 ## 1.2.0
 
 - **The minimap button can be hidden:** Shift + right-click it, or untick **Show minimap button** on the new page in

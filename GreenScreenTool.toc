@@ -4,8 +4,8 @@
 ## Author: Talotan
 ## X-License: GPL-3.0-or-later
 ## X-Curse-Project-ID: 1838997
-## Version: 1.2.0
-## Category: Miscellaneous
+## Version: 1.2.1
+## Category: Development Tools
 ## IconTexture: Interface\AddOns\GreenScreenTool\media\icon
 ## AddonCompartmentFunc: GreenScreenTool_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: GreenScreenTool_OnAddonCompartmentEnter
