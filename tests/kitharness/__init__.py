@@ -284,19 +284,26 @@ class standard:
         assert not stray, f"globals written but not declared in .luacheckrc: {sorted(stray)}"
 
     @staticmethod
-    def assert_nothing_at_rest(addon: Addon, allowed_events: Iterable[str] = ()):
-        """After login and a few idle seconds: no OnUpdate, no pending timers, only the allowed events."""
+    def assert_nothing_at_rest(addon: Addon, allowed_events: Iterable[str] = (), allowed_timers: int = 0):
+        """After login and a few idle seconds: no OnUpdate, at most `allowed_timers` pending timers or tickers (one a
+        default option keeps by design), only the allowed events."""
         if not addon.loaded:
             addon.login()
         addon.advance(5)
         assert addon.on_update_count() == 0, "a frame keeps an OnUpdate script at rest"
-        assert addon.pending_timers() == 0, "a timer or ticker is still pending at rest"
+        timers = addon.pending_timers()
+        assert timers <= allowed_timers, (
+            f"{timers} timer(s) or ticker(s) still pending at rest (allowed {allowed_timers})"
+        )
         extra = set(addon.registered_events()) - set(allowed_events)
         assert not extra, f"events registered at rest but not allowed: {sorted(extra)}"
 
     @staticmethod
     def privacy_findings(root: Path | str, words: Iterable[str] | None = None) -> list[str]:
-        """Tracked files that contain an email (other than a GitHub noreply), a local user path or a private word.
+        """Tracked files that contain an email (other than a GitHub noreply), a local user path or a private word,
+        and tracked personal files: Claude's local layer (`CLAUDE.local.md`, anything in `.claude/`) and session notes
+        (`HANDOFF*.md`, `SPEC.md`), which live in the private notes. A CLAUDE.md may be public, as contributor docs
+        (Anthropic's advice: project standards, not personal preferences); its text gets the same scan.
 
         Private words come from FOREVER_KIT_PRIVATE_WORDS (comma separated) or ~/.config/forever-kit/private-words.txt,
         never from a repo. Without them (CI) only the generic patterns run.
@@ -324,8 +331,11 @@ class standard:
         # Built from pieces so this file never matches its own pattern.
         local_path = re.compile(r"(?i)\b[a-z]:[\\/](users|development|software)\b|/c" r"/users/|/home/\w+/")
         word_res = [re.compile(r"(?i)\b" + re.escape(w) + r"\b") for w in words]
+        personal = re.compile(r"(?i)(^|/)(CLAUDE\.local\.md|HANDOFF[^/]*\.md|SPEC\.md)$|(^|/)\.claude/")
         out = []
         for rel in filter(None, files):
+            if personal.search(rel):
+                out.append(f"{rel}: personal file (keep it untracked or in the private notes)")
             path = root / rel
             try:
                 text = path.read_text(encoding="utf-8")
